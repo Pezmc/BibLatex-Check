@@ -1,0 +1,126 @@
+import os
+import subprocess
+import sys
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT_PATH = os.path.join(REPO_ROOT, "biblatex_check.py")
+
+
+def run_checker(bib_content, aux_content=None, tmp_path=None):
+    bib_file = tmp_path / "test.bib"
+    bib_file.write_text(bib_content, encoding="utf-8")
+    cmd = [sys.executable, SCRIPT_PATH, "-b", str(bib_file)]
+    if aux_content is not None:
+        aux_file = tmp_path / "test.aux"
+        aux_file.write_text(aux_content, encoding="utf-8")
+        cmd.extend(["-a", str(aux_file)])
+    else:
+        cmd.extend(["-a", ""])
+    return subprocess.run(cmd, capture_output=True, text=True, cwd=str(tmp_path))
+
+
+def test_xref_entry_with_crossref_article(tmp_path):
+    bib = """@xref{computer,
+  journaltitle = {Computer},
+  publisher = {{IEEE}},
+  issn = {0018-9162},
+}
+
+@article{Bowman2007a,
+  title = {Virtual Reality},
+  subtitle = {How Much Immersion Is Enough?},
+  author = {Doug A. Bowman and Ryan P. McMahan},
+  crossref = {computer},
+  volume = 40,
+  number = 7,
+  date = {2007-07},
+  doi = {10.1109/MC.2007.257},
+  url = {http://ieeexplore.ieee.org/xpl/articleDetails.jsp?arnumber=4287241&sortType%3Dasc_p_Sequence%26filter%3DAND%28p_IS_Number%3A4287226%29}
+}
+"""
+    res = run_checker(bib, tmp_path=tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert "PROBLEM:" not in res.stderr
+
+
+def test_crossref_target_defined_after_child(tmp_path):
+    bib = """@article{Bowman2007a,
+  title = {Virtual Reality},
+  author = {Doug A. Bowman and Ryan P. McMahan},
+  crossref = {computer},
+  date = {2007-07}
+}
+
+@xref{computer,
+  journaltitle = {Computer},
+  publisher = {{IEEE}},
+}
+"""
+    res = run_checker(bib, tmp_path=tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert "PROBLEM:" not in res.stderr
+
+
+def test_crossref_proceedings_title_maps_to_booktitle(tmp_path):
+    bib = """@inproceedings{smith2020paper,
+  author = {Smith, Jane},
+  title = {A Paper},
+  crossref = {proc2020},
+}
+
+@proceedings{proc2020,
+  title = {Proceedings of TestConf},
+  year = {2020},
+}
+"""
+    res = run_checker(bib, tmp_path=tmp_path)
+    assert res.returncode == 0, res.stderr
+    assert "PROBLEM:" not in res.stderr
+
+
+def test_crossref_still_reports_missing_fields_and_handles_aux(tmp_path):
+    bib = """@xref{incomplete,
+  publisher = {{IEEE}},
+}
+
+@article{Bowman2007a,
+  title = {Virtual Reality},
+  author = {Doug A. Bowman and Ryan P. McMahan},
+  crossref = {incomplete},
+  date = {2007-07},
+}
+"""
+    aux = "\\citation{Bowman2007a}\n"
+    res = run_checker(bib, aux_content=aux, tmp_path=tmp_path)
+    assert res.returncode != 0
+    assert "missing field 'journaltitle/journal'" in res.stderr
+
+
+def test_crossref_cycle_does_not_hang(tmp_path):
+    bib = """@xref{a,
+  crossref = {b},
+}
+
+@xref{b,
+  crossref = {a},
+}
+"""
+    res = run_checker(bib, tmp_path=tmp_path)
+    assert res.returncode == 0, res.stderr
+
+
+def test_existing_input_bib_expected_problem_count():
+    res = subprocess.run(
+        [
+            sys.executable,
+            SCRIPT_PATH,
+            "-N",
+            "-b",
+            os.path.join(REPO_ROOT, "tests", "input.bib"),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+    )
+    assert res.returncode != 0
+    assert "WARNING: Found 15 problems." in res.stdout

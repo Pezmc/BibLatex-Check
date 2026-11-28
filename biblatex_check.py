@@ -55,6 +55,8 @@ requiredEntryFields = {
     "report": ["author", "title", "type", "institution", "year/date"],
     "thesis": ["author", "title", "type", "institution", "year/date"],
     "unpublished": ["author", "title", "year/date"],
+    "xdata": [],
+    "xref": [],
     # semi aliases (differing fields)
     "mastersthesis": ["author", "title", "institution", "year/date"],
     "techreport": ["author", "title", "institution", "year/date"],
@@ -265,10 +267,13 @@ def generateEntryProblemsHTML(
 
 entriesIds = []
 entriesProblemsHTML = []
+parsedEntries = []
+entriesById = {}
 
 entryArticleId = ""
 entryAuthor = ""
 entryFields = []
+entryFieldValues = {}
 entryHTML = ""
 entryId = ""
 entryProblems = []
@@ -284,15 +289,78 @@ counterWrongTypes = 0
 
 lastLine = 0
 
+BOOK_CONTAINER_TYPES = set(
+    [
+        "proceedings",
+        "mvproceedings",
+        "collection",
+        "mvcollection",
+        "book",
+        "mvbook",
+        "reference",
+        "mvreference",
+    ]
+)
+
+IN_CONTAINER_TYPES = set(
+    [
+        "inproceedings",
+        "incollection",
+        "inbook",
+        "bookinbook",
+        "suppbook",
+        "suppcollection",
+        "inreference",
+    ]
+)
+
 ### Global Abusing Handlers ###
+
+
+def resolveCrossrefFields(entry, entriesMap):
+    """Return entry field names merged with inherited crossref parent fields."""
+    mergedFields = list(entry["fields"])
+    visited = set([entry["id"]])
+    current = entry
+
+    while True:
+        crossrefKey = current["fieldValues"].get("crossref", "").strip('"')
+        if not crossrefKey or crossrefKey in visited:
+            break
+        parent = entriesMap.get(crossrefKey)
+        if parent is None:
+            break
+        visited.add(crossrefKey)
+
+        for fieldName in parent["fields"]:
+            if fieldName not in mergedFields:
+                mergedFields.append(fieldName)
+
+        if (
+            current["type"].lower() in IN_CONTAINER_TYPES
+            and parent["type"].lower() in BOOK_CONTAINER_TYPES
+            and "title" in parent["fields"]
+            and "booktitle" not in mergedFields
+        ):
+            mergedFields.append("booktitle")
+
+        current = parent
+
+    return [
+        fieldAliases[name] if name in fieldAliases else name for name in mergedFields
+    ]
 
 
 def handleNewEntryStarting(line):
     global entryArticleId, entryAuthor, entryFields, entryHTML, entryId, entryProblems, entryTitle, entryType
-    global counterMissingCommas, counterNonUniqueId
+    global entryFieldValues, counterMissingCommas, counterNonUniqueId
 
+    entryArticleId = ""
+    entryAuthor = ""
     entryFields = []
+    entryFieldValues = {}
     entryProblems = []
+    entryTitle = ""
 
     entryId = line.split("{")[1].rstrip(",\n")
 
@@ -312,8 +380,8 @@ def handleNewEntryStarting(line):
 
 def handleEntryEnding(lineNumber, line):
     global entryArticleId, entryAuthor, entryFields, entryHTML, entryId, entryProblems, entryTitle, entryType
-    global counterMissingFields, counterMissingCommas, removePunctuationMap
-    global entriesProblemsHTML
+    global entryFieldValues, counterMissingCommas
+    global parsedEntries, entriesById
     global lastLine
 
     # Last line of entry is allowed to have missing comma
@@ -331,61 +399,87 @@ def handleEntryEnding(lineNumber, line):
 
     entryHTML += line + "<br />"
 
-    if entryId in usedIds or not usedIds:
-        entryRequiredFields = requiredEntryFields.get(entryType.lower())
-        entryRequiredFields = resolveAliasedRequiredFields(
-            entryRequiredFields, requiredEntryFields
-        )
+    entryRecord = {
+        "id": entryId,
+        "type": entryType,
+        "articleId": entryArticleId,
+        "title": entryTitle,
+        "author": entryAuthor,
+        "fields": entryFields,
+        "fieldValues": entryFieldValues,
+        "problems": entryProblems,
+        "html": entryHTML,
+        "lineNumber": lineNumber,
+    }
+    parsedEntries.append(entryRecord)
+    if entryId and entryId not in entriesById:
+        entriesById[entryId] = entryRecord
 
-        for requiredEntryField in entryRequiredFields:
-            # support for author/editor syntax
-            requiredEntryField = requiredEntryField.split("/")
 
-            # at least one the required fields is not found
-            if set(requiredEntryField).isdisjoint(entryFields):
-                entryProblems.append(
-                    "missing field '" + "/".join(requiredEntryField) + "'"
-                )
-                counterMissingFields += 1
+def finalizeParsedEntries():
+    global counterMissingFields, entriesProblemsHTML
 
-    else:
-        entryProblems = []
+    for entry in parsedEntries:
+        curId = entry["id"]
+        curProblems = entry["problems"]
 
-    if entryId in usedIds or (entryId and not usedIds):
-        entryProblemsHTML = generateEntryProblemsHTML(
-            entryHTML,
-            entryId,
-            entryType,
-            entryArticleId,
-            entryTitle,
-            entryProblems,
-            entryAuthor,
-            lineNumber,
-        )
-        entriesProblemsHTML.append(entryProblemsHTML)
+        if curId in usedIds or not usedIds:
+            entryRequiredFields = requiredEntryFields.get(entry["type"].lower())
+            entryRequiredFields = resolveAliasedRequiredFields(
+                entryRequiredFields, requiredEntryFields
+            )
+            if entryRequiredFields:
+                mergedFields = resolveCrossrefFields(entry, entriesById)
+                for requiredEntryField in entryRequiredFields:
+                    # support for author/editor syntax
+                    requiredEntryField = requiredEntryField.split("/")
+
+                    # at least one the required fields is not found
+                    if set(requiredEntryField).isdisjoint(mergedFields):
+                        curProblems.append(
+                            "missing field '" + "/".join(requiredEntryField) + "'"
+                        )
+                        counterMissingFields += 1
+        else:
+            curProblems = []
+
+        if curId in usedIds or (curId and not usedIds):
+            entryProblemsHTML = generateEntryProblemsHTML(
+                entry["html"],
+                curId,
+                entry["type"],
+                entry["articleId"],
+                entry["title"],
+                curProblems,
+                entry["author"],
+                entry["lineNumber"],
+            )
+            entriesProblemsHTML.append(entryProblemsHTML)
 
 
 def handleEntryLine(lineNumber, line):
-    global entryHTML, entryId
-    global usedIds
+    global entryHTML
 
     if line != "":
         entryHTML += line + "<br />"
 
-    if entryId in usedIds or not usedIds:
-        if "=" in line:
-            handleEntryField(lineNumber, line)
+    if "=" in line:
+        handleEntryField(lineNumber, line)
 
 
 def handleEntryField(lineNumber, line):
     global entryArticleId, entryAuthor, entryFields, entryHTML, entryId, entryProblems, entryTitle, entryType
-    global counterFlawedNames, counterWrongTypes, counterWrongFieldNames, counterMissingCommas
+    global entryFieldValues, counterFlawedNames, counterWrongTypes, counterWrongFieldNames, counterMissingCommas
     global lastLine
 
     fieldName = line.split("=")[0].strip().lower()  # biblatex is not case sensitive
     fieldValue = line.split("=")[1].strip(", \n").strip("{} \n")
 
     entryFields.append(fieldName)
+    entryFieldValues[fieldName] = fieldValue
+
+    if not (entryId in usedIds or not usedIds):
+        return
 
     # Checks per field type
     if fieldName == "author":
@@ -476,6 +570,7 @@ for (bibLineNumber, bibLine) in enumerate(fIn):
         handleEntryLine(bibLineNumber, bibLine)
 
 fIn.close()
+finalizeParsedEntries()
 
 problemCount = (
     counterMissingFields
