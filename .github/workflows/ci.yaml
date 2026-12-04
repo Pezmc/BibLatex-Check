@@ -24,7 +24,7 @@ jobs:
             exit 1
           fi
           CORRECT_N_PROBLEMS=$(grep -oP '\d+(?= problems when allowing journal abbreviations)' tests/input.bib)
-          N_PROBLEMS=$(python ./biblatex_check.py -N --allow-journal-abbreviations -b tests/input.bib | grep -oP '\d+(?= problems)')
+          N_PROBLEMS=$(python ./biblatex_check.py -N --skip-journal-abbreviation-check -b tests/input.bib | grep -oP '\d+(?= problems)')
           if [[ "$N_PROBLEMS" != "$CORRECT_N_PROBLEMS" ]]; then
             echo "Incorrect number with journal abbreviations, $N_PROBLEMS instead of $CORRECT_N_PROBLEMS"
             exit 1

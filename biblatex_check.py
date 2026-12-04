@@ -83,7 +83,7 @@ from optparse import OptionParser
 usage = (
     sys.argv[0]
     + " [-b|--bib=<input.bib>] [-a|--aux=<input.aux>] [-o|--output=<output.html>]"
-    + " [-v|--view] [--allow-journal-abbreviations] [-h|--help]"
+    + " [-v|--view] [--skip-journal-abbreviation-check] [-h|--help]"
 )
 
 parser = OptionParser(usage)
@@ -123,7 +123,7 @@ parser.add_option(
 )
 
 parser.add_option(
-    "--allow-journal-abbreviations",
+    "--skip-journal-abbreviation-check",
     action="store_true",
     default=False,
     help="Skip the journal title abbreviation check",
@@ -534,7 +534,7 @@ def handleEntryField(lineNumber, line):
 
     # check if abbreviations are used in journal titles
     elif (
-        not options.allow_journal_abbreviations
+        not options.skip_journal_abbreviation_check
         and entryType == "article"
         and fieldName in ("journal", "journaltitle")
     ):
