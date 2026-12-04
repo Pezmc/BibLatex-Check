@@ -44,6 +44,7 @@ Specify these when calling the script.
 - -o (--output=file.html) Write results to the HTML Output File.
 - -v (--view) Open in Browser. Use together with -o.
 - -N (--no-console) Do not print problems to console. An exit code is always returned.
+- `--allow-journal-abbreviations` Skip the journal title abbreviation check for bibliographies that use abbreviated journal names, such as `Phys. Rev. E`. All other checks still run.
 
 ## Help
 
@@ -76,7 +77,7 @@ python3 ./biblatex_check.py -b tests/input.bib
 python2 ./biblatex_check.py -b tests/input.bib
 ```
 
-Then _manually_ confirm the number of errors matches the details top of `tests/input.bib`
+Then confirm the number of errors matches the count at the top of `tests/input.bib`. Run again with `--allow-journal-abbreviations` to check the second count.
 
 
 ## License
