@@ -80,6 +80,30 @@ def test_fix_skips_when_target_shares_a_line(tmp_path):
     assert fixed == bib
 
 
+# Value: protects=only real field names count as an existing target; fails_when=target presence matches name= text inside values or comments, or misses a name whose = is on the next line; why_new=other skip tests only use plain one-line fields; seam=none; no_claim=a value containing ", name =" still counts as a field
+def test_fix_target_presence_ignores_values_and_comments(tmp_path):
+    bib = (
+        "@book{a,\n"
+        "  address = {Ghent},\n"
+        "  url = {http://e.org/?location=main},\n"
+        "% journaltitle = {old}\n"
+        "  journal = {J},\n"
+        "}\n"
+        "\n"
+        "@book{b,\n"
+        "  location\n"
+        "    = {Paris},\n"
+        "  address = {X},\n"
+        "}\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 2 fields" in result.stdout
+    assert fixed == bib.replace("  address = {Ghent}", "  location = {Ghent}").replace(
+        "  journal = {J}", "  journaltitle = {J}"
+    )
+
+
 def test_fix_preserves_crlf_line_endings(tmp_path):
     bib = "@book{a,\r\n  title = {T},\r\n  address = {Ghent},\r\n}\r\n"
     _result, fixed = run_fix(bib, tmp_path)
