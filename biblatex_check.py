@@ -332,7 +332,6 @@ for _fieldListType, _fields in optionalEntryFields.items():
         biblatexFields.update(supportedFields(_fieldListType))
 
 
-
 # An entry header such as "@article{" or "@book (" outside any other entry
 entryHeaderPattern = re.compile(r"@\s*([A-Za-z]\w*)\s*([{(])")
 fieldNamePattern = re.compile(r"[A-Za-z_-]+")
@@ -537,6 +536,8 @@ entryId = ""
 entryProblems = []
 entryTitle = ""
 entryType = ""
+entryBraceDepth = 0
+entryInQuotes = False
 
 counterFlawedNames = 0
 counterMissingCommas = 0
@@ -611,9 +612,21 @@ def resolveCrossrefFields(entry, entriesMap):
     ]
 
 
+def scanValueState(line, depth, inQuotes):
+    """Track brace depth and whether a "..." value is open (quotes count only at depth 1)."""
+    for char in line:
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+        elif char == '"' and depth == 1:
+            inQuotes = not inQuotes
+    return depth, inQuotes
+
+
 def handleNewEntryStarting(line):
     global entryArticleId, entryAuthor, entryFields, entryHTML, entryId, entryProblems, entryTitle, entryType
-    global entryFieldValues, counterMissingCommas, counterNonUniqueId
+    global entryFieldValues, counterMissingCommas, counterNonUniqueId, entryBraceDepth, entryInQuotes
 
     entryArticleId = ""
     entryAuthor = ""
@@ -635,6 +648,7 @@ def handleNewEntryStarting(line):
         entriesIds.append(entryId)
 
     entryType = line.split("{")[0].strip("@ ")
+    entryBraceDepth, entryInQuotes = scanValueState(line, 0, False)
     entryHTML = line + "<br />"
 
 
@@ -715,7 +729,7 @@ def finalizeParsedEntries():
                 ):
                     unsetOptionalFields.append(fieldName)
 
-            if not options.skip_field_check:
+            if not options.skip_field_check and entryType not in ("string", "comment", "preamble"):
                 checkedFields = []
                 for rawName in entry["rawFields"]:
                     fieldName = fieldAliases.get(rawName, rawName)
@@ -761,12 +775,16 @@ def finalizeParsedEntries():
 
 
 def handleEntryLine(lineNumber, line):
-    global entryHTML
+    global entryHTML, entryBraceDepth, entryInQuotes
 
     if line != "":
         entryHTML += line + "<br />"
 
-    if "=" in line:
+    # A line that starts inside an open {...} or "..." value continues that value
+    continuesValue = entryBraceDepth > 1 or entryInQuotes
+    entryBraceDepth, entryInQuotes = scanValueState(line, entryBraceDepth, entryInQuotes)
+
+    if "=" in line and not continuesValue:
         handleEntryField(lineNumber, line)
 
 
@@ -938,7 +956,7 @@ def resetState():
     global entryId, entryProblems, entryTitle, entryType
     global counterFlawedNames, counterMissingCommas, counterMissingFields
     global counterNonUniqueId, counterWrongFieldNames, counterWrongTypes
-    global lastLine, usedIds
+    global lastLine, usedIds, entryBraceDepth, entryInQuotes
 
     entriesIds = []
     entriesProblemsHTML = []
@@ -953,6 +971,8 @@ def resetState():
     entryProblems = []
     entryTitle = ""
     entryType = ""
+    entryBraceDepth = 0
+    entryInQuotes = False
     counterFlawedNames = 0
     counterMissingCommas = 0
     counterMissingFields = 0

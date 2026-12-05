@@ -429,3 +429,11 @@ def test_fix_renames_hard_entry_type_aliases(tmp_path):
         .replace("@electronic", "@online")
         .replace("@ www", "@ online")
     )
+
+
+# Value: a BOM-led file still gets its first entry type renamed
+def test_fix_renames_entry_type_after_bom(tmp_path):
+    bib = "﻿@www{a,\n  author = {Doe, Jane},\n  title = {T},\n  url = {http://x},\n  year = {2020},\n}\n"
+    result, fixed = run_fix(bib, tmp_path)
+    assert "Fixed 0 fields and 1 entry types" in result.stdout
+    assert fixed.startswith("﻿@online{a,")
