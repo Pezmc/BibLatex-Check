@@ -1,5 +1,6 @@
 % This file should fail with the commented errors
-% 15 errors expected
+% 16 errors expected
+% 15 problems when allowing journal abbreviations
 
 % "misc": ["author/editor", "title", "year/date"]
 % year/date missing
@@ -123,4 +124,12 @@
   date = {2007-07},
   doi = {10.1109/MC.2007.257},
   url = {http://ieeexplore.ieee.org/xpl/articleDetails.jsp?arnumber=4287241}
+}
+
+% Abbreviated journal title is accepted with --skip-journal-abbreviation-check.
+@article{abbreviatedJournal,
+  author = {Example, Alex},
+  title = {Example article},
+  journaltitle = {Phys. Rev. E},
+  year = {2016},
 }

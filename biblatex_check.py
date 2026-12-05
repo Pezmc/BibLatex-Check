@@ -82,7 +82,8 @@ from optparse import OptionParser
 
 usage = (
     sys.argv[0]
-    + " [-b|--bib=<input.bib>] [-a|--aux=<input.aux>] [-o|--output=<output.html>] [-v|--view] [-h|--help]"
+    + " [-b|--bib=<input.bib>] [-a|--aux=<input.aux>] [-o|--output=<output.html>]"
+    + " [-v|--view] [--skip-journal-abbreviation-check] [-h|--help]"
 )
 
 parser = OptionParser(usage)
@@ -119,6 +120,13 @@ parser.add_option(
     dest="no_console",
     action="store_true",
     help="Do not print problems to console",
+)
+
+parser.add_option(
+    "--skip-journal-abbreviation-check",
+    action="store_true",
+    default=False,
+    help="Skip the journal title abbreviation check",
 )
 
 (options, args) = parser.parse_args()
@@ -525,7 +533,11 @@ def handleEntryField(lineNumber, line):
         counterWrongTypes += 1
 
     # check if abbreviations are used in journal titles
-    elif entryType == "article" and fieldName in ("journal", "journaltitle"):
+    elif (
+        not options.skip_journal_abbreviation_check
+        and entryType == "article"
+        and fieldName in ("journal", "journaltitle")
+    ):
         if "." in line:
             entryProblems.append(
                 "flawed name: abbreviated journal title '" + fieldValue + "'"
