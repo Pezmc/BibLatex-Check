@@ -613,14 +613,17 @@ def resolveCrossrefFields(entry, entriesMap):
 
 
 def scanValueState(line, depth, inQuotes):
-    """Track brace depth and whether a "..." value is open (quotes count only at depth 1)."""
+    """Track brace depth and whether a "..." value is open (quotes count only at depth 1,
+    and an accent such as \\" is not a quote)."""
+    previous = ""
     for char in line:
         if char == "{":
             depth += 1
         elif char == "}":
             depth -= 1
-        elif char == '"' and depth == 1:
+        elif char == '"' and depth == 1 and previous != "\\":
             inQuotes = not inQuotes
+        previous = char
     return depth, inQuotes
 
 
@@ -656,12 +659,21 @@ def handleEntryEnding(lineNumber, line):
     global entryArticleId, entryAuthor, entryFields, entryHTML, entryId, entryProblems, entryTitle, entryType
     global entryFieldValues, counterMissingCommas, counterWrongFieldNames
     global parsedEntries, entriesById
-    global lastLine
+    global lastLine, entryBraceDepth, entryInQuotes
 
     # Last line of entry is allowed to have missing comma
     if lastLine == lineNumber - 1:
         entryProblems = entryProblems[:-1]
         counterMissingCommas -= 1
+
+    # An unclosed value swallows the fields after it, so name that cause
+    if (
+        (entryId in usedIds or not usedIds)
+        and entryType.lower() not in ("string", "comment", "preamble")
+        and (entryBraceDepth != 1 or entryInQuotes)
+    ):
+        entryProblems.append("unbalanced braces or quotes in a field value")
+        counterWrongFieldNames += 1
 
     # biblatex accepts an alias or its target, never both
     if entryId in usedIds or not usedIds:

@@ -207,3 +207,26 @@ def test_string_comment_and_preamble_blocks_are_not_field_checked(tmp_path):
     res, _html = run_checker(bib, tmp_path)
     assert "unknown field" not in res.stderr
     assert "not supported by type" not in res.stderr
+
+
+# Value: an accent written as \" in a quoted value must not hide the fields after it
+def test_escaped_quote_in_quoted_value_does_not_hide_later_fields(tmp_path):
+    bib = '@article{a,\n  author = "M\\"uller, Jane",\n  title = {T},\n  journaltitle = {J},\n  year = {2020},\n}\n'
+    res, _html = run_checker(bib, tmp_path)
+    assert "missing field" not in res.stderr
+    assert res.returncode == 0, res.stderr
+
+
+# Value: a " inside a {...} value is text, not a quote delimiter
+def test_quote_inside_braced_value_does_not_hide_later_fields(tmp_path):
+    bib = '@article{a,\n  author = {Doe, Jane},\n  title = {A 12" record},\n  journaltitle = {J},\n  year = {2020},\n}\n'
+    res, _html = run_checker(bib, tmp_path)
+    assert "missing field" not in res.stderr
+    assert res.returncode == 0, res.stderr
+
+
+# Value: an unclosed brace hides the fields after it, so the entry must name that cause
+def test_unbalanced_brace_is_reported(tmp_path):
+    bib = '@article{a,\n  author = {Doe, Jane},\n  title = {Oops { brace},\n  journaltitle = {J},\n  year = {2020},\n}\n'
+    res, _html = run_checker(bib, tmp_path)
+    assert "unbalanced braces or quotes" in res.stderr
