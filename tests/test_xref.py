@@ -97,16 +97,80 @@ def test_crossref_still_reports_missing_fields_and_handles_aux(tmp_path):
 
 
 def test_crossref_cycle_does_not_hang(tmp_path):
-    bib = """@xref{a,
+    bib = """@article{a,
+  title = {T},
+  author = {Doe, John},
+  journaltitle = {J},
+  date = {2020},
   crossref = {b},
 }
 
-@xref{b,
+@article{b,
+  title = {T},
+  author = {Doe, John},
+  journaltitle = {J},
+  date = {2020},
   crossref = {a},
+}
+"""
+    bib_file = tmp_path / "test.bib"
+    bib_file.write_text(bib, encoding="utf-8")
+    res = subprocess.run(
+        [sys.executable, SCRIPT_PATH, "-a", "", "-b", str(bib_file)],
+        capture_output=True,
+        text=True,
+        cwd=str(tmp_path),
+        timeout=10,
+    )
+    assert res.returncode == 0, res.stderr
+
+
+def test_parent_title_does_not_satisfy_child_title(tmp_path):
+    bib = """@inproceedings{p1,
+  author = {Smith, Jane},
+  crossref = {proc2020},
+  date = {2020},
+}
+
+@proceedings{proc2020,
+  title = {Proceedings of TestConf},
+  year = {2020},
+}
+"""
+    res = run_checker(bib, tmp_path=tmp_path)
+    assert res.returncode != 0
+    assert "missing field 'title'" in res.stderr
+    assert "missing field 'booktitle'" not in res.stderr
+
+
+def test_conference_alias_inherits_booktitle(tmp_path):
+    bib = """@conference{c1,
+  author = {Smith, Jane},
+  title = {A Paper},
+  crossref = {proc2020},
+}
+
+@proceedings{proc2020,
+  title = {Proceedings of TestConf},
+  year = {2020},
 }
 """
     res = run_checker(bib, tmp_path=tmp_path)
     assert res.returncode == 0, res.stderr
+
+
+def test_stray_field_line_after_entry_does_not_change_it(tmp_path):
+    bib = """@article{a1,
+  author = {Doe, John},
+  journal = {J},
+  date = {2020}
+}
+
+title = {x},
+"""
+    res = run_checker(bib, tmp_path=tmp_path)
+    assert res.returncode != 0
+    assert "missing field 'title'" in res.stderr
 
 
 def test_existing_input_bib_expected_problem_count():

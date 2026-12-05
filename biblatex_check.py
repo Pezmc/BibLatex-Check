@@ -311,6 +311,7 @@ IN_CONTAINER_TYPES = set(
         "suppbook",
         "suppcollection",
         "inreference",
+        "conference",
     ]
 )
 
@@ -333,7 +334,8 @@ def resolveCrossrefFields(entry, entriesMap):
         visited.add(crossrefKey)
 
         for fieldName in parent["fields"]:
-            if fieldName not in mergedFields:
+            # A parent's title is never the child's title (it maps to booktitle below)
+            if fieldName != "title" and fieldName not in mergedFields:
                 mergedFields.append(fieldName)
 
         if (
@@ -405,9 +407,10 @@ def handleEntryEnding(lineNumber, line):
         "articleId": entryArticleId,
         "title": entryTitle,
         "author": entryAuthor,
-        "fields": entryFields,
-        "fieldValues": entryFieldValues,
-        "problems": entryProblems,
+        # Copies: stray lines after the closing brace must not alter this entry
+        "fields": list(entryFields),
+        "fieldValues": dict(entryFieldValues),
+        "problems": list(entryProblems),
         "html": entryHTML,
         "lineNumber": lineNumber,
     }
