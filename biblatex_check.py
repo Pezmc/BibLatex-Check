@@ -143,7 +143,12 @@ fieldNamePattern = re.compile(r"^(\s*)([A-Za-z_-]+)(\s*=)")
 def fixEntryLines(entryLines):
     """Rename aliased fields, unless the entry already has the target field."""
     matches = [fieldNamePattern.match(line) for line in entryLines]
-    presentFields = set(match.group(2).lower() for match in matches if match)
+    # Count every "name =" on every line, so fields sharing a line are seen too
+    presentFields = set(
+        name.lower()
+        for line in entryLines
+        for name in re.findall(r"([A-Za-z_-]+)\s*=", line)
+    )
 
     fixedLines = []
     fixedCount = 0
