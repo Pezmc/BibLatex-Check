@@ -360,7 +360,7 @@ def handleNewEntryStarting(line):
     entryFields = []
     entryFieldValues = {}
     entryProblems = []
-    entryTitle = ""
+    entryTitle = u""
 
     entryId = line.split("{")[1].rstrip(",\n")
 
