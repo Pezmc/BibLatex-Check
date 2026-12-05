@@ -230,3 +230,53 @@ def test_unbalanced_brace_is_reported(tmp_path):
     bib = '@article{a,\n  author = {Doe, Jane},\n  title = {Oops { brace},\n  journaltitle = {J},\n  year = {2020},\n}\n'
     res, _html = run_checker(bib, tmp_path)
     assert "unbalanced braces or quotes" in res.stderr
+
+
+# Value: the data model allows dates, doi, url and eprint on every type (blx-dm.def)
+def test_generic_date_and_link_fields_are_allowed_on_every_type(tmp_path):
+    bib = (
+        "@book{b,\n  author = {Doe, Jane},\n  title = {T},\n  year = {2020},\n"
+        "  month = {6},\n  day = {1},\n  origyear = {1900},\n  urlyear = {2021},\n"
+        "  doi = {10.1/x},\n  eprinttype = {arxiv},\n}\n"
+    )
+    res, _html = run_checker(bib, tmp_path)
+    assert "unknown field" not in res.stderr
+    assert "not supported" not in res.stderr
+
+
+# Value: this tool reads citeulike-article-id itself, so it must not call it unknown
+def test_citeulike_article_id_is_allowed(tmp_path):
+    res, _html = run_checker(ARTICLE % "  citeulike-article-id = {123},\n", tmp_path)
+    assert "unknown field" not in res.stderr
+
+
+# Value: a brace at the start of a line that closes a value must not end the entry
+def test_value_closed_at_line_start_keeps_later_fields(tmp_path):
+    bib = (
+        "@article{a,\n  author = {Doe, Jane},\n  abstract = {Line one\n},\n"
+        "  title = {T},\n  journaltitle = {J},\n  year = {2020},\n}\n"
+    )
+    res, _html = run_checker(bib, tmp_path)
+    assert "missing field" not in res.stderr
+    assert "unbalanced" not in res.stderr
+
+
+# Value: an entry whose closing brace is swallowed by an unclosed value is still reported
+def test_entry_with_unclosed_value_is_reported_before_the_next_entry(tmp_path):
+    bib = '@article{a,\n  title = {Oops { brace},\n  year = {2020},\n}\n' + ARTICLE % ""
+    res, _html = run_checker(bib, tmp_path)
+    assert "- a - unbalanced braces or quotes" in res.stderr
+
+
+# Value: an escaped backslash before the closing quote does not keep the quote open
+def test_quoted_value_ending_in_escaped_backslash_keeps_later_fields(tmp_path):
+    bib = '@article{a,\n  author = {Doe, Jane},\n  title = "Path C:\\\\",\n  journaltitle = {J},\n  year = {2020},\n}\n'
+    res, _html = run_checker(bib, tmp_path)
+    assert "missing field" not in res.stderr
+    assert res.returncode == 0, res.stderr
+
+
+# Value: an empty bib file is a clean run, not a crash
+def test_empty_file_is_clean(tmp_path):
+    res, _html = run_checker("", tmp_path)
+    assert res.returncode == 0, res.stderr

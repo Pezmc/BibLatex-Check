@@ -212,7 +212,9 @@ optionalEntryFields = {
     "techreport": "report",
 }
 
-# fields every entry type supports (generic, special and custom fields)
+# fields every entry type supports: generic, special and custom fields (manual
+# section 2.2), and the date, doi, eprint and url fields that blx-dm.def declares
+# for all types
 typeIndependentFields = [
     "abstract", "annotation", "authortype", "bookpagination", "crossref",
     "editoratype", "editorbtype", "editorctype", "editortype", "entryset",
@@ -227,6 +229,18 @@ typeIndependentFields = [
     "sortname", "sortshorthand", "sorttitle", "sortyear", "usera", "userb",
     "userc", "userd", "usere", "userf", "verba", "verbb", "verbc", "xdata",
     "xref",
+    "day", "doi", "endday", "endhour", "endminute", "endmonth", "endsecond",
+    "endtimezone", "endyear", "endyeardivision", "eprint", "eprintclass",
+    "eprinttype", "hour", "minute", "month", "origday", "origendday",
+    "origendhour", "origendminute", "origendmonth", "origendsecond",
+    "origendtimezone", "origendyear", "origendyeardivision", "orighour",
+    "origminute", "origmonth", "origsecond", "origtimezone", "origyear",
+    "origyeardivision", "second", "timezone", "url", "urlday", "urlendday",
+    "urlendhour", "urlendminute", "urlendmonth", "urlendsecond", "urlendtimezone",
+    "urlendyear", "urlhour", "urlminute", "urlmonth", "urlsecond", "urltimezone",
+    "urlyear", "year", "yeardivision",
+    # not biblatex, but read by this script for its CiteULike link
+    "citeulike-article-id",
 ]
 
 # BibTeX field names that biblatex accepts as aliases (section 2.2.5)
@@ -538,6 +552,7 @@ entryTitle = ""
 entryType = ""
 entryBraceDepth = 0
 entryInQuotes = False
+entryOpen = False
 
 counterFlawedNames = 0
 counterMissingCommas = 0
@@ -615,21 +630,22 @@ def resolveCrossrefFields(entry, entriesMap):
 def scanValueState(line, depth, inQuotes):
     """Track brace depth and whether a "..." value is open (quotes count only at depth 1,
     and an accent such as \\" is not a quote)."""
-    previous = ""
+    backslashes = 0
     for char in line:
         if char == "{":
             depth += 1
         elif char == "}":
             depth -= 1
-        elif char == '"' and depth == 1 and previous != "\\":
+        elif char == '"' and depth == 1 and backslashes % 2 == 0:
             inQuotes = not inQuotes
-        previous = char
+        backslashes = backslashes + 1 if char == "\\" else 0
     return depth, inQuotes
 
 
 def handleNewEntryStarting(line):
     global entryArticleId, entryAuthor, entryFields, entryHTML, entryId, entryProblems, entryTitle, entryType
     global entryFieldValues, counterMissingCommas, counterNonUniqueId, entryBraceDepth, entryInQuotes
+    global entryOpen
 
     entryArticleId = ""
     entryAuthor = ""
@@ -652,14 +668,17 @@ def handleNewEntryStarting(line):
 
     entryType = line.split("{")[0].strip("@ ")
     entryBraceDepth, entryInQuotes = scanValueState(line, 0, False)
+    entryOpen = True
     entryHTML = line + "<br />"
 
 
-def handleEntryEnding(lineNumber, line):
+def handleEntryEnding(lineNumber, line, unclosed=False):
     global entryArticleId, entryAuthor, entryFields, entryHTML, entryId, entryProblems, entryTitle, entryType
     global entryFieldValues, counterMissingCommas, counterWrongFieldNames
     global parsedEntries, entriesById
-    global lastLine, entryBraceDepth, entryInQuotes
+    global lastLine, entryBraceDepth, entryInQuotes, entryOpen
+
+    entryOpen = False
 
     # Last line of entry is allowed to have missing comma
     if lastLine == lineNumber - 1:
@@ -670,7 +689,7 @@ def handleEntryEnding(lineNumber, line):
     if (
         (entryId in usedIds or not usedIds)
         and entryType.lower() not in ("string", "comment", "preamble")
-        and (entryBraceDepth != 1 or entryInQuotes)
+        and (unclosed or entryBraceDepth != 1 or entryInQuotes)
     ):
         entryProblems.append("unbalanced braces or quotes in a field value")
         counterWrongFieldNames += 1
@@ -784,6 +803,12 @@ def finalizeParsedEntries():
                 unsetOptionalFields,
             )
             entriesProblemsHTML.append(entryProblemsHTML)
+
+
+def closeSwallowedEntry(lineNumber):
+    """End an entry whose closing brace an unclosed value swallowed, so it is still reported."""
+    if entryOpen and entryBraceDepth > 0:
+        handleEntryEnding(lineNumber, "", unclosed=True)
 
 
 def handleEntryLine(lineNumber, line):
@@ -968,7 +993,7 @@ def resetState():
     global entryId, entryProblems, entryTitle, entryType
     global counterFlawedNames, counterMissingCommas, counterMissingFields
     global counterNonUniqueId, counterWrongFieldNames, counterWrongTypes
-    global lastLine, usedIds, entryBraceDepth, entryInQuotes
+    global lastLine, usedIds, entryBraceDepth, entryInQuotes, entryOpen
 
     entriesIds = []
     entriesProblemsHTML = []
@@ -985,6 +1010,7 @@ def resetState():
     entryType = ""
     entryBraceDepth = 0
     entryInQuotes = False
+    entryOpen = False
     counterFlawedNames = 0
     counterMissingCommas = 0
     counterMissingFields = 0
@@ -1058,20 +1084,23 @@ def main(argv=None):
 
     ### Parse input file ###
 
+    bibLineNumber = 0
     for (bibLineNumber, bibLine) in enumerate(fIn):
         bibLine = bibLine.strip("\n")
 
         # Staring a new entry
         if bibLine.startswith("@"):
+            closeSwallowedEntry(bibLineNumber)
             handleNewEntryStarting(bibLine)
 
-        # Closing out the current entry
-        elif bibLine.startswith("}"):
+        # Closing out the current entry, unless the "}" closes an open value
+        elif bibLine.startswith("}") and not (entryOpen and entryBraceDepth > 1):
             handleEntryEnding(bibLineNumber, bibLine)
 
         else:
             handleEntryLine(bibLineNumber, bibLine)
 
+    closeSwallowedEntry(bibLineNumber + 1)
     fIn.close()
     finalizeParsedEntries()
 

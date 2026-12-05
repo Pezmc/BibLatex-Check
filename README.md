@@ -16,7 +16,9 @@ BibLatex-Check
 
 BibTeX Check is a small Python script that goes through a list of references and checks if certain required fields are available, for instance, if each publication is assigned a year or if a journal article has a volume and issue number.
 
-The entry types, required fields and optional fields follow the biblatex 3.23 manual (sections 2.1 and 2.2). Each entry is also checked for fields its type does not support, and for fields outside the biblatex data model, such as `timestamp` or `owner` added by reference managers. The html report lists the optional fields each entry has not set.
+The entry types, required fields and optional fields follow the biblatex 3.23 manual (sections 2.1 and 2.2) and its data model (`blx-dm.def`). Each entry is also checked for fields its type does not support, and for fields outside the biblatex data model, such as `timestamp` or `owner` added by reference managers. The html report lists the optional fields each entry has not set.
+
+This field check is on by default, so upgrading can report new problems in a bib file that used to pass, for example `numpages` in an ACM export or `publisher` on an `@article`. Clean the fields up or pass `--skip-field-check`.
 
 Additionally, it allows for consistency checks of names of conference proceedings and could easily be extended to other needs.
 

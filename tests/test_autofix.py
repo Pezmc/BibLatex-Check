@@ -437,3 +437,32 @@ def test_fix_renames_entry_type_after_bom(tmp_path):
     result, fixed = run_fix(bib, tmp_path)
     assert "Fixed 0 fields and 1 entry types" in result.stdout
     assert fixed.startswith("﻿@online{a,")
+
+
+# Value: --fix must never rewrite text inside a wrapped field value
+def test_fix_leaves_wrapped_value_lines_alone(tmp_path):
+    bib = (
+        "@article{a,\n"
+        "  abstract = {We map each\n"
+        "    key = value pair, then\n"
+        "    location = somewhere},\n"
+        "  address = {Ghent},\n"
+        "}\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+    assert "Fixed 1 fields" in result.stdout
+    assert fixed == bib.replace("  address", "  location")
+
+
+# Value: @string macro names are not fields, so renaming them breaks every reference
+def test_fix_leaves_string_macros_alone(tmp_path):
+    bib = '@string{\n  key = "Some Press"\n}\n\n@book{a,\n  publisher = key,\n}\n'
+    _result, fixed = run_fix(bib, tmp_path)
+    assert fixed == bib
+
+
+# Value: an @ line inside a field value is text, not a new entry to retype
+def test_fix_leaves_at_lines_inside_values_alone(tmp_path):
+    bib = "@misc{a,\n  note = {Text\n@www{literal}\n  },\n}\n"
+    _result, fixed = run_fix(bib, tmp_path)
+    assert fixed == bib
