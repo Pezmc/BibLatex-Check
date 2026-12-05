@@ -689,7 +689,7 @@ def handleEntryEnding(lineNumber, line, unclosed=False):
     if (
         (entryId in usedIds or not usedIds)
         and entryType.lower() not in ("string", "comment", "preamble")
-        and (unclosed or entryBraceDepth != 1 or entryInQuotes)
+        and (unclosed or scanValueState(line, entryBraceDepth, entryInQuotes) != (0, False))
     ):
         entryProblems.append("unbalanced braces or quotes in a field value")
         counterWrongFieldNames += 1
@@ -1093,8 +1093,10 @@ def main(argv=None):
             closeSwallowedEntry(bibLineNumber)
             handleNewEntryStarting(bibLine)
 
-        # Closing out the current entry, unless the "}" closes an open value
-        elif bibLine.startswith("}") and not (entryOpen and entryBraceDepth > 1):
+        # Closing out the current entry, unless the "}" only closes an open value
+        elif bibLine.startswith("}") and not (
+            entryOpen and scanValueState(bibLine, entryBraceDepth, entryInQuotes)[0] >= 1
+        ):
             handleEntryEnding(bibLineNumber, bibLine)
 
         else:

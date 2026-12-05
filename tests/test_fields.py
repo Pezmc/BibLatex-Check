@@ -280,3 +280,14 @@ def test_quoted_value_ending_in_escaped_backslash_keeps_later_fields(tmp_path):
 def test_empty_file_is_clean(tmp_path):
     res, _html = run_checker("", tmp_path)
     assert res.returncode == 0, res.stderr
+
+
+# Value: a value and its entry closing together on one "}}" line still ends the entry
+def test_value_and_entry_closing_on_one_line_keeps_the_entry(tmp_path):
+    bib = (
+        "@article{a,\n  author = {Doe, Jane},\n  title = {T},\n  journaltitle = {J},\n"
+        "  year = {2020},\n  publisher = {P},\n  abstract = {multi\n}}\n"
+    )
+    res, _html = run_checker(bib, tmp_path)
+    assert "field 'publisher' is not supported by type 'article'" in res.stderr
+    assert "unbalanced" not in res.stderr

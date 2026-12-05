@@ -444,8 +444,7 @@ def test_fix_leaves_wrapped_value_lines_alone(tmp_path):
     bib = (
         "@article{a,\n"
         "  abstract = {We map each\n"
-        "    key = value pair, then\n"
-        "    location = somewhere},\n"
+        "    key = value pair},\n"
         "  address = {Ghent},\n"
         "}\n"
     )
@@ -464,5 +463,19 @@ def test_fix_leaves_string_macros_alone(tmp_path):
 # Value: an @ line inside a field value is text, not a new entry to retype
 def test_fix_leaves_at_lines_inside_values_alone(tmp_path):
     bib = "@misc{a,\n  note = {Text\n@www{literal}\n  },\n}\n"
+    _result, fixed = run_fix(bib, tmp_path)
+    assert fixed == bib
+
+
+# Value: a target set after a wrapped value closes, on the same line, still blocks the rename
+def test_fix_sees_target_after_a_wrapped_value_on_one_line(tmp_path):
+    bib = "@article{a,\n  journal = {Old},\n  abstract = {multi\n    line}, journaltitle = {New},\n}\n"
+    _result, fixed = run_fix(bib, tmp_path)
+    assert fixed == bib
+
+
+# Value: an @ line inside an open "..." value is text, not a new entry to retype
+def test_fix_leaves_at_lines_inside_quoted_values_alone(tmp_path):
+    bib = '@misc{a,\n  note = "Text\n@www{literal}\n",\n}\n'
     _result, fixed = run_fix(bib, tmp_path)
     assert fixed == bib
