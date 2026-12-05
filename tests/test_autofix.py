@@ -124,6 +124,35 @@ def test_fix_leaves_non_entry_text_alone(tmp_path):
     assert fixed == bib.replace("  address = {Ghent}", "  location = {Ghent}")
 
 
+# Value: protects=--fix ends each entry at its closing brace and skips only exact @comment/@preamble types; fails_when=entries run to the next @ line (notes after "}" renamed, or a stray target there blocks a rename) or the skip is a prefix match that drops @commentary; why_new=other tests have no text between entries and no type that starts with "comment"; seam=none; no_claim=entries inside a multi-line @comment block
+def test_fix_stops_at_entry_close_and_matches_exact_types(tmp_path):
+    bib = (
+        "@article{a,\n"
+        "  journal = {J},\n"
+        "}\n"
+        "address = my note\n"
+        "journaltitle = stray note\n"
+        "@commentary{c,\n"
+        "  school = {S},\n"
+        "}\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 2 fields" in result.stdout
+    assert fixed == bib.replace("  journal = ", "  journaltitle = ").replace(
+        "  school = ", "  institution = "
+    )
+
+
+# Value: protects=no duplicate target field when the target is indented with a non-breaking space; fails_when=the target scan accepts only spaces and tabs while the rename accepts any whitespace; why_new=other tests indent with spaces or tabs only; seam=none; no_claim=other Unicode spaces
+def test_fix_sees_target_indented_with_nbsp(tmp_path):
+    bib = "@article{a,\n  journal = {J},\n\u00a0 journaltitle = {T},\n}\n"
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 0 fields" in result.stdout
+    assert fixed == bib
+
+
 def test_fix_renames_in_bom_first_entry(tmp_path):
     bib = "﻿@book{a,\n  address = {Ghent},\n}\n"
     result, fixed = run_fix(bib, tmp_path)

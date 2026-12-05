@@ -147,7 +147,7 @@ def fixEntryLines(entryLines):
     presentFields = set(
         name.lower()
         for name in re.findall(
-            r"(?:^|[{,])[ \t]*([A-Za-z_-]+)\s*=", "".join(entryLines), re.MULTILINE
+            r"(?:^|[{,])[^\S\n]*([A-Za-z_-]+)\s*=", "".join(entryLines), re.MULTILINE
         )
     )
 
@@ -168,19 +168,30 @@ def fixBibFile(bibFile):
     with open(bibFile, "r", encoding="utf8", newline="") as fh:
         lines = fh.readlines()
 
-    # Each entry runs from its '@' line up to the next one
+    # Each entry runs from its '@' line to the brace that closes it
     entries = [[]]
+    depth = None
+    opened = False
     for line in lines:
-        if line.startswith("@"):
+        if line.lstrip("\ufeff").startswith("@"):
             entries.append([])
+            depth = 0
+            opened = False
         entries[-1].append(line)
+        if depth is not None:
+            depth += line.count("{") - line.count("}")
+            opened = opened or "{" in line
+            if opened and depth <= 0:
+                # Text after the closing brace is a comment, not part of the entry
+                entries.append([])
+                depth = None
 
     fixedLines = []
     fixedCount = 0
     for entryLines in entries:
-        header = "".join(entryLines[:1]).lstrip("﻿").lower()
-        # Text before the first entry and @comment/@preamble blocks hold no fields
-        if not header.startswith("@") or header.startswith(("@comment", "@preamble")):
+        header = "".join(entryLines[:1]).lstrip("\ufeff").lower()
+        # Text outside entries and @comment/@preamble blocks hold no fields
+        if not header.startswith("@") or re.match(r"@\s*(comment|preamble)(?![a-z])", header):
             fixedLines.extend(entryLines)
             continue
 
