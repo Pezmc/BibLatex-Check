@@ -16,6 +16,8 @@ BibLatex-Check
 
 BibTeX Check is a small Python script that goes through a list of references and checks if certain required fields are available, for instance, if each publication is assigned a year or if a journal article has a volume and issue number.
 
+The entry types, required fields and optional fields follow the biblatex 3.23 manual (sections 2.1 and 2.2). Each entry is also checked for fields its type does not support, and for fields outside the biblatex data model, such as `timestamp` or `owner` added by reference managers. The html report lists the optional fields each entry has not set.
+
 Additionally, it allows for consistency checks of names of conference proceedings and could easily be extended to other needs.
 
 The results of the check are printed to an html file, which includes links to Google Scholar, DBLP, etc. for each flawed reference. These links help retrieving missing information and correcting the entries efficiently.
@@ -45,7 +47,8 @@ Specify these when calling the script.
 - -v (--view) Open in Browser. Use together with -o.
 - -N (--no-console) Do not print problems to console. An exit code is always returned.
 - `--skip-journal-abbreviation-check` Skip the journal title abbreviation check for bibliographies that use abbreviated journal names, such as `Phys. Rev. E`. All other checks still run.
-- `--fix` Rewrite the bib file in place, renaming BibTeX field names to their BibLaTeX names (`journal` to `journaltitle`, `address` to `location`, `school` to `institution`), then check the result. A field is left alone if its entry already has the BibLaTeX name. Text inside field values, comments and `@comment`/`@preamble`/`@string` blocks is never changed. If a quoted value ends in a backslash (such as `"C:\"`), `--fix` can't tell where it ends, so it leaves that entry and the rest of the file unchanged.
+- `--skip-field-check` Skip the check for unknown fields and for fields an entry type does not support. All other checks still run.
+- `--fix` Rewrite the bib file in place, then check the result. It renames the field aliases from section 2.2.5 of the biblatex manual to their BibLaTeX names (`address` to `location`, `annote` to `annotation`, `archiveprefix` to `eprinttype`, `journal` to `journaltitle`, `key` to `sortkey`, `pdf` to `file`, `primaryclass` to `eprintclass`, `school` to `institution`), and the entry types `@conference` to `@inproceedings` and `@electronic` and `@www` to `@online`. A field is left alone if its entry already has the BibLaTeX name. Text inside field values, comments and `@comment`/`@preamble`/`@string` blocks is never changed. If a quoted value ends in a backslash (such as `"C:\"`), `--fix` can't tell where it ends, so it leaves that entry and the rest of the file unchanged.
 
 ## Help
 

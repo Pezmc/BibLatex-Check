@@ -27,9 +27,11 @@ libraries = [
     ("ACM", "http://dl.acm.org/results.cfm?query="),
 ]
 
+# Entry types and fields follow the biblatex 3.23 manual, sections 2.1 and 2.2
+
 # fields that are required for a specific type of entry
 requiredEntryFields = {
-    "article": ["author", "title", "journaltitle/journal", "year/date"],
+    "article": ["author", "title", "journaltitle", "year/date"],
     "book": ["author", "title", "year/date"],
     "mvbook": "book",
     "inbook": ["author", "title", "booktitle", "year/date"],
@@ -38,11 +40,12 @@ requiredEntryFields = {
     "booklet": ["author/editor", "title", "year/date"],
     "collection": ["editor", "title", "year/date"],
     "mvcollection": "collection",
-    "incollection": ["author", "title", "booktitle", "year/date"],
+    "incollection": ["author", "title", "editor", "booktitle", "year/date"],
     "suppcollection": "incollection",
+    "dataset": ["author/editor", "title", "year/date"],
     "manual": ["author/editor", "title", "year/date"],
     "misc": ["author/editor", "title", "year/date"],
-    "online": ["author/editor", "title", "year/date", "url"],
+    "online": ["author/editor", "title", "year/date", "doi/eprint/url"],
     "patent": ["author", "title", "number", "year/date"],
     "periodical": ["editor", "title", "year/date"],
     "suppperiodical": "article",
@@ -50,9 +53,11 @@ requiredEntryFields = {
     "mvproceedings": "proceedings",
     "inproceedings": ["author", "title", "booktitle", "year/date"],
     "reference": "collection",
-    "mvreference": "collection",
+    "mvreference": "mvcollection",
     "inreference": "incollection",
     "report": ["author", "title", "type", "institution", "year/date"],
+    "software": "misc",
+    "review": "article",
     "thesis": ["author", "title", "type", "institution", "year/date"],
     "unpublished": ["author", "title", "year/date"],
     "xdata": [],
@@ -65,15 +70,179 @@ requiredEntryFields = {
     "electronic": "online",
     "phdthesis": "mastersthesis",
     "www": "online",
-    "school": "mastersthesis",
 }
 
-# BibLaTeX has backwards compatibility with BibTeX for these fiends
-fieldAliases = {
-    "school": "institution",
-    "address": "location",
-    "journal": "journaltitle",
+# fields an entry type supports besides its required ones; types without a
+# list here (or via an alias) are not checked for unsupported fields
+optionalEntryFields = {
+    "article": [
+        "translator", "annotator", "commentator", "subtitle", "titleaddon", "editor",
+        "editora", "editorb", "editorc", "journalsubtitle", "journaltitleaddon",
+        "issuetitle", "issuesubtitle", "issuetitleaddon", "language", "origlanguage",
+        "series", "volume", "number", "eid", "issue", "month", "pages", "version",
+        "note", "issn", "addendum", "pubstate", "doi", "eprint", "eprintclass",
+        "eprinttype", "url", "urldate"
+    ],
+    "book": [
+        "editor", "editora", "editorb", "editorc", "translator", "annotator",
+        "commentator", "introduction", "foreword", "afterword", "subtitle",
+        "titleaddon", "maintitle", "mainsubtitle", "maintitleaddon", "language",
+        "origlanguage", "volume", "part", "edition", "volumes", "series", "number",
+        "note", "publisher", "location", "isbn", "eid", "chapter", "pages", "pagetotal",
+        "addendum", "pubstate", "doi", "eprint", "eprintclass", "eprinttype", "url",
+        "urldate"
+    ],
+    "mvbook": [
+        "editor", "editora", "editorb", "editorc", "translator", "annotator",
+        "commentator", "introduction", "foreword", "afterword", "subtitle",
+        "titleaddon", "language", "origlanguage", "edition", "volumes", "series",
+        "number", "note", "publisher", "location", "isbn", "pagetotal", "addendum",
+        "pubstate", "doi", "eprint", "eprintclass", "eprinttype", "url", "urldate"
+    ],
+    "inbook": [
+        "bookauthor", "editor", "editora", "editorb", "editorc", "translator",
+        "annotator", "commentator", "introduction", "foreword", "afterword", "subtitle",
+        "titleaddon", "maintitle", "mainsubtitle", "maintitleaddon", "booksubtitle",
+        "booktitleaddon", "language", "origlanguage", "volume", "part", "edition",
+        "volumes", "series", "number", "note", "publisher", "location", "isbn", "eid",
+        "chapter", "pages", "addendum", "pubstate", "doi", "eprint", "eprintclass",
+        "eprinttype", "url", "urldate"
+    ],
+    "booklet": [
+        "subtitle", "titleaddon", "language", "howpublished", "type", "note",
+        "location", "eid", "chapter", "pages", "pagetotal", "addendum", "pubstate",
+        "doi", "eprint", "eprintclass", "eprinttype", "url", "urldate"
+    ],
+    "collection": [
+        "editora", "editorb", "editorc", "translator", "annotator", "commentator",
+        "introduction", "foreword", "afterword", "subtitle", "titleaddon", "maintitle",
+        "mainsubtitle", "maintitleaddon", "language", "origlanguage", "volume", "part",
+        "edition", "volumes", "series", "number", "note", "publisher", "location",
+        "isbn", "eid", "chapter", "pages", "pagetotal", "addendum", "pubstate", "doi",
+        "eprint", "eprintclass", "eprinttype", "url", "urldate"
+    ],
+    "mvcollection": [
+        "editora", "editorb", "editorc", "translator", "annotator", "commentator",
+        "introduction", "foreword", "afterword", "subtitle", "titleaddon", "language",
+        "origlanguage", "edition", "volumes", "series", "number", "note", "publisher",
+        "location", "isbn", "pagetotal", "addendum", "pubstate", "doi", "eprint",
+        "eprintclass", "eprinttype", "url", "urldate"
+    ],
+    "incollection": [
+        "editor", "editora", "editorb", "editorc", "translator", "annotator",
+        "commentator", "introduction", "foreword", "afterword", "subtitle",
+        "titleaddon", "maintitle", "mainsubtitle", "maintitleaddon", "booksubtitle",
+        "booktitleaddon", "language", "origlanguage", "volume", "part", "edition",
+        "volumes", "series", "number", "note", "publisher", "location", "isbn", "eid",
+        "chapter", "pages", "addendum", "pubstate", "doi", "eprint", "eprintclass",
+        "eprinttype", "url", "urldate"
+    ],
+    "dataset": [
+        "subtitle", "titleaddon", "language", "edition", "type", "series", "number",
+        "version", "note", "organization", "publisher", "location", "addendum",
+        "pubstate", "doi", "eprint", "eprintclass", "eprinttype", "url", "urldate"
+    ],
+    "manual": [
+        "subtitle", "titleaddon", "language", "edition", "type", "series", "number",
+        "version", "note", "organization", "publisher", "location", "isbn", "eid",
+        "chapter", "pages", "pagetotal", "addendum", "pubstate", "doi", "eprint",
+        "eprintclass", "eprinttype", "url", "urldate"
+    ],
+    "misc": [
+        "subtitle", "titleaddon", "language", "howpublished", "type", "version", "note",
+        "organization", "location", "month", "addendum", "pubstate", "doi", "eprint",
+        "eprintclass", "eprinttype", "url", "urldate"
+    ],
+    "online": [
+        "subtitle", "titleaddon", "language", "version", "note", "organization",
+        "month", "addendum", "pubstate", "eprintclass", "eprinttype", "urldate"
+    ],
+    "patent": [
+        "holder", "subtitle", "titleaddon", "type", "version", "location", "note",
+        "month", "addendum", "pubstate", "doi", "eprint", "eprintclass", "eprinttype",
+        "url", "urldate"
+    ],
+    "periodical": [
+        "editora", "editorb", "editorc", "subtitle", "titleaddon", "issuetitle",
+        "issuesubtitle", "issuetitleaddon", "language", "series", "volume", "number",
+        "issue", "month", "note", "issn", "addendum", "pubstate", "doi", "eprint",
+        "eprintclass", "eprinttype", "url", "urldate"
+    ],
+    "proceedings": [
+        "editor", "subtitle", "titleaddon", "maintitle", "mainsubtitle",
+        "maintitleaddon", "eventtitle", "eventtitleaddon", "eventdate", "venue",
+        "language", "volume", "part", "volumes", "series", "number", "note",
+        "organization", "publisher", "location", "month", "isbn", "eid", "chapter",
+        "pages", "pagetotal", "addendum", "pubstate", "doi", "eprint", "eprintclass",
+        "eprinttype", "url", "urldate"
+    ],
+    "mvproceedings": [
+        "editor", "subtitle", "titleaddon", "eventtitle", "eventtitleaddon",
+        "eventdate", "venue", "language", "volumes", "series", "number", "note",
+        "organization", "publisher", "location", "month", "isbn", "pagetotal",
+        "addendum", "pubstate", "doi", "eprint", "eprintclass", "eprinttype", "url",
+        "urldate"
+    ],
+    "inproceedings": [
+        "editor", "subtitle", "titleaddon", "maintitle", "mainsubtitle",
+        "maintitleaddon", "booksubtitle", "booktitleaddon", "eventtitle",
+        "eventtitleaddon", "eventdate", "venue", "language", "volume", "part",
+        "volumes", "series", "number", "note", "organization", "publisher", "location",
+        "month", "isbn", "eid", "chapter", "pages", "addendum", "pubstate", "doi",
+        "eprint", "eprintclass", "eprinttype", "url", "urldate"
+    ],
+    "report": [
+        "subtitle", "titleaddon", "language", "number", "version", "note", "location",
+        "month", "isrn", "eid", "chapter", "pages", "pagetotal", "addendum", "pubstate",
+        "doi", "eprint", "eprintclass", "eprinttype", "url", "urldate"
+    ],
+    "thesis": [
+        "subtitle", "titleaddon", "language", "note", "location", "month", "isbn",
+        "eid", "chapter", "pages", "pagetotal", "addendum", "pubstate", "doi", "eprint",
+        "eprintclass", "eprinttype", "url", "urldate"
+    ],
+    "unpublished": [
+        "subtitle", "titleaddon", "type", "eventtitle", "eventtitleaddon", "eventdate",
+        "venue", "language", "howpublished", "note", "location", "isbn", "month",
+        "addendum", "pubstate", "doi", "eprint", "eprintclass", "eprinttype", "url",
+        "urldate"
+    ],
+    # aliases with their own required fields, but sharing their target's fields
+    "mastersthesis": "thesis",
+    "techreport": "report",
 }
+
+# fields every entry type supports (generic, special and custom fields)
+typeIndependentFields = [
+    "abstract", "annotation", "authortype", "bookpagination", "crossref",
+    "editoratype", "editorbtype", "editorctype", "editortype", "entryset",
+    "entrysubtype", "execute", "file", "gender", "ids", "indexsorttitle",
+    "indextitle", "isan", "ismn", "iswc", "keywords", "label", "langid",
+    "langidopts", "library", "lista", "listb", "listc", "listd", "liste", "listf",
+    "namea", "nameaddon", "nameatype", "nameb", "namebtype", "namec", "namectype",
+    "options", "origdate", "origlocation", "origpublisher", "origtitle",
+    "pagination", "presort", "related", "relatedoptions", "relatedstring",
+    "relatedtype", "reprinttitle", "shortauthor", "shorteditor", "shorthand",
+    "shorthandintro", "shortjournal", "shortseries", "shorttitle", "sortkey",
+    "sortname", "sortshorthand", "sorttitle", "sortyear", "usera", "userb",
+    "userc", "userd", "usere", "userf", "verba", "verbb", "verbc", "xdata",
+    "xref",
+]
+
+# BibTeX field names that biblatex accepts as aliases (section 2.2.5)
+fieldAliases = {
+    "address": "location",
+    "annote": "annotation",
+    "archiveprefix": "eprinttype",
+    "journal": "journaltitle",
+    "key": "sortkey",
+    "pdf": "file",
+    "primaryclass": "eprintclass",
+    "school": "institution",
+}
+
+# entry type aliases that --fix renames to their target (section 2.1.2)
+fixableEntryTypes = ["conference", "electronic", "www"]
 
 ####################################################################
 
@@ -135,6 +304,33 @@ def resolveAliasedRequiredFields(entryRequiredFields, requiredFieldsDict):
         entryRequiredFields = requiredFieldsDict.get(entryRequiredFields)
 
     return entryRequiredFields
+
+
+def flattenFieldNames(fieldSpecs):
+    """Split 'author/editor' style specs into single field names."""
+    return [name for spec in fieldSpecs for name in spec.split("/")]
+
+
+def resolveFieldListType(entryType):
+    """Return the type whose optional field list applies, or None if there is none."""
+    while entryType and not isinstance(optionalEntryFields.get(entryType), list):
+        alias = optionalEntryFields.get(entryType) or requiredEntryFields.get(entryType)
+        entryType = alias if isinstance(alias, str) else None
+    return entryType
+
+
+def supportedFields(fieldListType):
+    """Return the required and optional fields of a type with a field list."""
+    required = resolveAliasedRequiredFields(fieldListType, requiredEntryFields)
+    return flattenFieldNames(required) + optionalEntryFields[fieldListType]
+
+
+# every field in the biblatex data model
+biblatexFields = set(typeIndependentFields)
+for _fieldListType, _fields in optionalEntryFields.items():
+    if isinstance(_fields, list):
+        biblatexFields.update(supportedFields(_fieldListType))
+
 
 
 # An entry header such as "@article{" or "@book (" outside any other entry
@@ -211,11 +407,13 @@ def findEntryFields(text, start, closer, raw):
 
 
 def fixBibFile(bibFile):
-    """Rewrite BibTeX field names to their BibLaTeX names in place."""
+    """Rewrite BibTeX field names and entry types to their BibLaTeX names in place.
+    Return the number of fields and types fixed."""
     with open(bibFile, "r", encoding="utf8", newline="") as fh:
         text = fh.read()
 
     renames = []
+    fixedTypes = 0
     position = 0
     while True:
         # Outside entries, look for the next "@", skipping % comment lines
@@ -241,6 +439,9 @@ def fixBibFile(bibFile):
         # @comment, @preamble and @string blocks hold no entry fields
         if entryType in ("comment", "preamble", "string"):
             continue
+        if entryType in fixableEntryTypes:
+            renames.append((header.start(1), header.end(1), requiredEntryFields[entryType]))
+            fixedTypes += 1
         names = [text[fieldStart:fieldEnd].lower() for fieldStart, fieldEnd in fields]
         presentNames = set(names)
         for (fieldStart, fieldEnd), name in zip(fields, names):
@@ -259,11 +460,19 @@ def fixBibFile(bibFile):
         with open(bibFile, "w", encoding="utf8", newline="") as fh:
             fh.write("".join(parts))
 
-    return len(renames)
+    return len(renames) - fixedTypes, fixedTypes
 
 
 def generateEntryProblemsHTML(
-    itemHTML, itemId, type, articleId, title, problems, author, lineNumber
+    itemHTML,
+    itemId,
+    type,
+    articleId,
+    title,
+    problems,
+    author,
+    lineNumber,
+    unsetOptionalFields,
 ):
     cleanedTitle = title.translate(removePunctuationMap)
     html = "<div id='" + itemId + "' class='problem severe" + str(len(problems)) + "'>"
@@ -298,6 +507,12 @@ def generateEntryProblemsHTML(
             sys.stderr.write(errorMessage)
 
     html += "</ul>"
+    if unsetOptionalFields:
+        html += (
+            "<div class='optional'>Optional fields not set: "
+            + ", ".join(unsetOptionalFields)
+            + "</div>"
+        )
     html += "<form class='problem_control'><label>checked</label><input type='checkbox' class='checked'/></form>"
     html += "<div class='bibtex_toggle'>Current BibLaTex Entry</div>"
     html += "<div class='bibtex'>" + itemHTML + "</div>"
@@ -425,7 +640,7 @@ def handleNewEntryStarting(line):
 
 def handleEntryEnding(lineNumber, line):
     global entryArticleId, entryAuthor, entryFields, entryHTML, entryId, entryProblems, entryTitle, entryType
-    global entryFieldValues, counterMissingCommas
+    global entryFieldValues, counterMissingCommas, counterWrongFieldNames
     global parsedEntries, entriesById
     global lastLine
 
@@ -434,7 +649,17 @@ def handleEntryEnding(lineNumber, line):
         entryProblems = entryProblems[:-1]
         counterMissingCommas -= 1
 
-    # Support for type aliases
+    # biblatex accepts an alias or its target, never both
+    if entryId in usedIds or not usedIds:
+        for alias, target in sorted(fieldAliases.items()):
+            if alias in entryFields and target in entryFields:
+                entryProblems.append(
+                    "fields '" + alias + "' and '" + target + "' are aliases, use only '" + target + "'"
+                )
+                counterWrongFieldNames += 1
+
+    # Support for field aliases
+    rawFields = entryFields
     entryFields = list(map(
         lambda typeName: fieldAliases.get(typeName)
         if typeName in fieldAliases
@@ -451,6 +676,7 @@ def handleEntryEnding(lineNumber, line):
         "title": entryTitle,
         "author": entryAuthor,
         # Copies: stray lines after the closing brace must not alter this entry
+        "rawFields": list(rawFields),
         "fields": list(entryFields),
         "fieldValues": dict(entryFieldValues),
         "problems": list(entryProblems),
@@ -463,19 +689,49 @@ def handleEntryEnding(lineNumber, line):
 
 
 def finalizeParsedEntries():
-    global counterMissingFields, entriesProblemsHTML
+    global counterMissingFields, counterWrongFieldNames, entriesProblemsHTML
 
     for entry in parsedEntries:
         curId = entry["id"]
         curProblems = entry["problems"]
+        unsetOptionalFields = []
 
         if curId in usedIds or not usedIds:
-            entryRequiredFields = requiredEntryFields.get(entry["type"].lower())
+            entryType = entry["type"].lower()
+            entryRequiredFields = requiredEntryFields.get(entryType)
             entryRequiredFields = resolveAliasedRequiredFields(
                 entryRequiredFields, requiredEntryFields
             )
+            mergedFields = resolveCrossrefFields(entry, entriesById)
+            fieldListType = resolveFieldListType(entryType)
+            supported = supportedFields(fieldListType) if fieldListType else []
+
+            ownRequiredFields = flattenFieldNames(entryRequiredFields or [])
+            for fieldName in supported:
+                if (
+                    fieldName not in ownRequiredFields
+                    and fieldName not in mergedFields
+                    and fieldName not in unsetOptionalFields
+                ):
+                    unsetOptionalFields.append(fieldName)
+
+            if not options.skip_field_check:
+                checkedFields = []
+                for rawName in entry["rawFields"]:
+                    fieldName = fieldAliases.get(rawName, rawName)
+                    if rawName in checkedFields or fieldName in typeIndependentFields:
+                        continue
+                    checkedFields.append(rawName)
+                    if fieldName not in biblatexFields:
+                        curProblems.append("unknown field '" + rawName + "'")
+                        counterWrongFieldNames += 1
+                    elif fieldListType and fieldName not in supported:
+                        curProblems.append(
+                            "field '" + rawName + "' is not supported by type '" + entryType + "'"
+                        )
+                        counterWrongFieldNames += 1
+
             if entryRequiredFields:
-                mergedFields = resolveCrossrefFields(entry, entriesById)
                 for requiredEntryField in entryRequiredFields:
                     # support for author/editor syntax
                     requiredEntryField = requiredEntryField.split("/")
@@ -499,6 +755,7 @@ def finalizeParsedEntries():
                 curProblems,
                 entry["author"],
                 entry["lineNumber"],
+                unsetOptionalFields,
             )
             entriesProblemsHTML.append(entryProblemsHTML)
 
@@ -607,7 +864,8 @@ def buildOptionParser():
     usage = (
         "%prog [-b|--bib=<input.bib>] [-a|--aux=<input.aux>]"
         + " [-o|--output=<output.html>] [-v|--view] [-N|--no-console]"
-        + " [--skip-journal-abbreviation-check] [--fix] [-h|--help]"
+        + " [--skip-journal-abbreviation-check] [--skip-field-check] [--fix]"
+        + " [-h|--help]"
     )
 
     parser = OptionParser(usage, prog="biblatex_check")
@@ -655,6 +913,13 @@ def buildOptionParser():
         action="store_true",
         default=False,
         help="Skip the journal title abbreviation check",
+    )
+
+    parser.add_option(
+        "--skip-field-check",
+        action="store_true",
+        default=False,
+        help="Skip the check for unknown fields and fields an entry type does not support",
     )
 
     parser.add_option(
@@ -708,11 +973,15 @@ def main(argv=None):
 
     if options.fix:
         try:
-            fixedCount = fixBibFile(options.bibFile)
+            fixedFields, fixedTypes = fixBibFile(options.bibFile)
         except IOError as error:
             print("ERROR: Could not fix '" + options.bibFile + "': " + str(error))
             return -1
-        print("INFO: Fixed {} fields in '{}'".format(fixedCount, options.bibFile))
+        print(
+            "INFO: Fixed {} fields and {} entry types in '{}'".format(
+                fixedFields, fixedTypes, options.bibFile
+            )
+        )
 
     print("INFO: Reading references from '" + options.bibFile + "'")
     try:
@@ -932,6 +1201,11 @@ body {
 
 .problem ul {
     clear: both;
+}
+
+.problem .optional {
+    font-size: 9pt;
+    color: #555555;
 }
 
 .problem .problem_control {

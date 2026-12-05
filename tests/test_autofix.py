@@ -390,3 +390,42 @@ def test_fix_without_renames_keeps_file_and_still_checks(tmp_path):
     assert bib_file.stat().st_mtime == 1
     assert result.returncode != 0
     assert "WARNING: Found 1 problems." in result.stdout
+
+
+def test_fix_renames_newer_field_aliases(tmp_path):
+    bib = (
+        "@misc{a,\n"
+        "  annote = {A},\n"
+        "  archiveprefix = {arXiv},\n"
+        "  primaryclass = {cs.SE},\n"
+        "  key = {k},\n"
+        "  pdf = {a.pdf},\n"
+        "}\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 5 fields" in result.stdout
+    assert fixed == (
+        bib.replace("annote", "annotation")
+        .replace("archiveprefix", "eprinttype")
+        .replace("primaryclass", "eprintclass")
+        .replace("  key", "  sortkey")
+        .replace("pdf =", "file =")
+    )
+
+
+def test_fix_renames_hard_entry_type_aliases(tmp_path):
+    bib = (
+        "@Conference{a,\n  title = {T},\n}\n"
+        "@electronic{b,\n  title = {T},\n}\n"
+        "@ www {c,\n  title = {T},\n}\n"
+        "@phdthesis{d,\n  title = {T},\n}\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "0 fields and 3 entry types" in result.stdout
+    assert fixed == (
+        bib.replace("@Conference", "@inproceedings")
+        .replace("@electronic", "@online")
+        .replace("@ www", "@ online")
+    )

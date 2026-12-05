@@ -94,7 +94,7 @@ def test_crossref_still_reports_missing_fields_and_handles_aux(tmp_path):
     aux = "\\citation{Bowman2007a}\n"
     res = run_checker(bib, aux_content=aux, tmp_path=tmp_path)
     assert res.returncode != 0
-    assert "missing field 'journaltitle/journal'" in res.stderr
+    assert "missing field 'journaltitle'" in res.stderr
 
 
 def test_crossref_cycle_does_not_hang(tmp_path):

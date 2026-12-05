@@ -1,6 +1,6 @@
 % This file should fail with the commented errors
-% 16 errors expected
-% 15 problems when allowing journal abbreviations
+% 21 errors expected
+% 20 problems when allowing journal abbreviations
 
 % "misc": ["author/editor", "title", "year/date"]
 % year/date missing
@@ -29,8 +29,8 @@
   year={2010}
 }
 
-% "electronic": "online", "online": ["author/editor", "title", "year/date", "url"]
-% url missing
+% "electronic": "online", "online": ["author/editor", "title", "year/date", "doi/eprint/url"]
+% doi/eprint/url missing
 @electronic{lamport1994latex,
   editor={Creodocs Limited},
   title={LaTeX Templates: The best source of free quality LaTeX templates},
@@ -46,6 +46,7 @@
 
 % "article": ["author", "title", "journal", "year"]
 % missing commas on author and journal lines
+% journal is not supported by a book
 @book{elephants,
   author={Rodney A. Brooks}
   title={Elephants Don't Play Chess},
@@ -74,6 +75,7 @@
 
 % "report": ["author", "title", "type", "institution", "year/date"],
 % 3 author components (should be 'lastname, firstname')
+% series is not supported by a report
 @report{petersonObservationsModelingSeismic1993,
   title = {Observations and Modeling of Seismic Background Noise},
   author = {Peterson, Jon, R},
@@ -131,5 +133,60 @@
   author = {Example, Alex},
   title = {Example article},
   journaltitle = {Phys. Rev. E},
+  year = {2016},
+}
+
+% "online": ["author/editor", "title", "year/date", "doi/eprint/url"]
+% no errors, a doi is enough for an online entry
+@online{doiOnly,
+  author = {Example, Alex},
+  title = {An online resource},
+  year = {2020},
+  doi = {10.1000/example},
+}
+
+% "incollection": ["author", "title", "editor", "booktitle", "year/date"]
+% editor missing
+@incollection{noEditor,
+  author = {Example, Alex},
+  title = {A chapter},
+  booktitle = {A collection},
+  year = {2020},
+}
+
+% "dataset": ["author/editor", "title", "year/date"]
+% no errors, type is optional for a dataset
+@dataset{someData,
+  author = {Example, Alex},
+  title = {Some data},
+  type = {Survey},
+  year = {2021},
+}
+
+% "mastersthesis": type is optional, but still supported
+% no errors
+@mastersthesis{masters,
+  author = {Example, Alex},
+  title = {A thesis},
+  school = {A university},
+  type = {MSc thesis},
+  year = {2019},
+}
+
+% unknown field 'timestamp' (not in the biblatex data model)
+@article{unknownField,
+  author = {Example, Alex},
+  title = {Example article},
+  journaltitle = {Computer},
+  year = {2016},
+  timestamp = {Mon, 01 Jan 2018 00:00:00 +0100},
+}
+
+% fields 'journal' and 'journaltitle' are aliases and must not both be set
+@article{aliasAndTarget,
+  author = {Example, Alex},
+  title = {Example article},
+  journal = {Computer},
+  journaltitle = {Computer},
   year = {2016},
 }
