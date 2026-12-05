@@ -132,8 +132,8 @@ else:
     import codecs
     import warnings
 
-    reload(sys)
-    sys.setdefaultencoding("utf8")
+    reload(sys)  # pylint: disable=undefined-variable
+    sys.setdefaultencoding("utf8")  # pylint: disable=no-member
 
     def open(
         file,
