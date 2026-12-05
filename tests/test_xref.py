@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import sys
 
@@ -186,5 +187,7 @@ def test_existing_input_bib_expected_problem_count():
         text=True,
         cwd=REPO_ROOT,
     )
+    with open(os.path.join(REPO_ROOT, "tests", "input.bib"), encoding="utf-8") as fh:
+        expected = re.search(r"(\d+) errors expected", fh.read()).group(1)
     assert res.returncode != 0
-    assert "WARNING: Found 15 problems." in res.stdout
+    assert "WARNING: Found {} problems.".format(expected) in res.stdout
