@@ -147,7 +147,7 @@ def fixEntryLines(entryLines):
     presentFields = set(
         name.lower()
         for name in re.findall(
-            r"(?:^|[{,])\s*([A-Za-z_-]+)\s*=", "".join(entryLines), re.MULTILINE
+            r"(?:^|[{,])[ \t]*([A-Za-z_-]+)\s*=", "".join(entryLines), re.MULTILINE
         )
     )
 
@@ -178,6 +178,12 @@ def fixBibFile(bibFile):
     fixedLines = []
     fixedCount = 0
     for entryLines in entries:
+        header = "".join(entryLines[:1]).lstrip("﻿").lower()
+        # Text before the first entry and @comment/@preamble blocks hold no fields
+        if not header.startswith("@") or header.startswith(("@comment", "@preamble")):
+            fixedLines.extend(entryLines)
+            continue
+
         entryFixedLines, entryFixedCount = fixEntryLines(entryLines)
         fixedLines.extend(entryFixedLines)
         fixedCount += entryFixedCount

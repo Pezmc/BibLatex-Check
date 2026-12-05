@@ -104,6 +104,34 @@ def test_fix_target_presence_ignores_values_and_comments(tmp_path):
     )
 
 
+# Value: protects=--fix only rewrites real entries; fails_when=text before the first entry or a multi-line @comment/@preamble block is treated as an entry, or a BOM hides the first entry; why_new=every other test starts with a plain @ entry; seam=none; no_claim=multi-line @string blocks
+def test_fix_leaves_non_entry_text_alone(tmp_path):
+    bib = (
+        "﻿address = free text before any entry\n"
+        "@comment{\n"
+        "  journal = {commented out},\n"
+        "}\n"
+        "@Preamble{\n"
+        "  school = {not a field},\n"
+        "}\n"
+        "@book{a,\n"
+        "  address = {Ghent},\n"
+        "}\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 1 fields" in result.stdout
+    assert fixed == bib.replace("  address = {Ghent}", "  location = {Ghent}")
+
+
+def test_fix_renames_in_bom_first_entry(tmp_path):
+    bib = "﻿@book{a,\n  address = {Ghent},\n}\n"
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 1 fields" in result.stdout
+    assert fixed == bib.replace("address", "location")
+
+
 def test_fix_preserves_crlf_line_endings(tmp_path):
     bib = "@book{a,\r\n  title = {T},\r\n  address = {Ghent},\r\n}\r\n"
     _result, fixed = run_fix(bib, tmp_path)
