@@ -476,13 +476,12 @@ def handleEntryField(lineNumber, line):
 
 def buildOptionParser():
     usage = (
-        sys.argv[0]
-        + " [-b|--bib=<input.bib>] [-a|--aux=<input.aux>]"
-        + " [-o|--output=<output.html>]"
-        + " [-v|--view] [--skip-journal-abbreviation-check] [-h|--help]"
+        "%prog [-b|--bib=<input.bib>] [-a|--aux=<input.aux>]"
+        + " [-o|--output=<output.html>] [-v|--view] [-N|--no-console]"
+        + " [--skip-journal-abbreviation-check] [-h|--help]"
     )
 
-    parser = OptionParser(usage)
+    parser = OptionParser(usage, prog="biblatex_check")
 
     parser.add_option(
         "-b",
