@@ -69,7 +69,11 @@ requiredEntryFields = {
 }
 
 # BibLaTeX has backwards compatibility with BibTeX for these fiends
-fieldAliases = {"school": "institution", "address": "location"}
+fieldAliases = {
+    "school": "institution",
+    "address": "location",
+    "journal": "journaltitle",
+}
 
 ####################################################################
 
@@ -131,6 +135,52 @@ def resolveAliasedRequiredFields(entryRequiredFields, requiredFieldsDict):
         entryRequiredFields = requiredFieldsDict.get(entryRequiredFields)
 
     return entryRequiredFields
+
+
+fieldNamePattern = re.compile(r"^(\s*)([A-Za-z_-]+)(\s*=)")
+
+
+def fixEntryLines(entryLines):
+    """Rename aliased fields, unless the entry already has the target field."""
+    matches = [fieldNamePattern.match(line) for line in entryLines]
+    presentFields = set(match.group(2).lower() for match in matches if match)
+
+    fixedLines = []
+    fixedCount = 0
+    for line, match in zip(entryLines, matches):
+        target = match and fieldAliases.get(match.group(2).lower())
+        if target and target not in presentFields:
+            line = match.group(1) + target + line[match.end(2) :]
+            fixedCount += 1
+        fixedLines.append(line)
+
+    return fixedLines, fixedCount
+
+
+def fixBibFile(bibFile):
+    """Rewrite BibTeX field names to their BibLaTeX names in place."""
+    with open(bibFile, "r", encoding="utf8", newline="") as fh:
+        lines = fh.readlines()
+
+    # Each entry runs from its '@' line up to the next one
+    entries = [[]]
+    for line in lines:
+        if line.startswith("@"):
+            entries.append([])
+        entries[-1].append(line)
+
+    fixedLines = []
+    fixedCount = 0
+    for entryLines in entries:
+        entryFixedLines, entryFixedCount = fixEntryLines(entryLines)
+        fixedLines.extend(entryFixedLines)
+        fixedCount += entryFixedCount
+
+    if fixedCount:
+        with open(bibFile, "w", encoding="utf8", newline="") as fh:
+            fh.writelines(fixedLines)
+
+    return fixedCount
 
 
 def generateEntryProblemsHTML(
@@ -478,7 +528,7 @@ def buildOptionParser():
     usage = (
         "%prog [-b|--bib=<input.bib>] [-a|--aux=<input.aux>]"
         + " [-o|--output=<output.html>] [-v|--view] [-N|--no-console]"
-        + " [--skip-journal-abbreviation-check] [-h|--help]"
+        + " [--skip-journal-abbreviation-check] [--fix] [-h|--help]"
     )
 
     parser = OptionParser(usage, prog="biblatex_check")
@@ -528,6 +578,13 @@ def buildOptionParser():
         help="Skip the journal title abbreviation check",
     )
 
+    parser.add_option(
+        "--fix",
+        action="store_true",
+        default=False,
+        help="Rename BibTeX field names to their BibLaTeX names in the bib file",
+    )
+
     return parser
 
 
@@ -569,6 +626,14 @@ def main(argv=None):
     resetState()
     parser = buildOptionParser()
     (options, _args) = parser.parse_args(argv)
+
+    if options.fix:
+        try:
+            fixedCount = fixBibFile(options.bibFile)
+        except IOError as error:
+            print("ERROR: Could not fix '" + options.bibFile + "': " + str(error))
+            return -1
+        print("INFO: Fixed {} fields in '{}'".format(fixedCount, options.bibFile))
 
     print("INFO: Reading references from '" + options.bibFile + "'")
     try:
