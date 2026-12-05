@@ -29,3 +29,7 @@ jobs:
             echo "Incorrect number with journal abbreviations, $N_PROBLEMS instead of $CORRECT_N_PROBLEMS"
             exit 1
           fi
+      - name: Run pytest
+        run: |
+          pip install pytest
+          pytest tests/

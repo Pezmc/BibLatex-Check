@@ -78,59 +78,6 @@ import re
 import sys
 from optparse import OptionParser
 
-### Parse Args ###
-
-usage = (
-    sys.argv[0]
-    + " [-b|--bib=<input.bib>] [-a|--aux=<input.aux>] [-o|--output=<output.html>]"
-    + " [-v|--view] [--skip-journal-abbreviation-check] [-h|--help]"
-)
-
-parser = OptionParser(usage)
-
-parser.add_option(
-    "-b",
-    "--bib",
-    dest="bibFile",
-    help="Bib File",
-    metavar="input.bib",
-    default="input.bib",
-)
-
-parser.add_option(
-    "-a",
-    "--aux",
-    dest="auxFile",
-    help="Aux File",
-    metavar="input.aux",
-    default="references.aux",
-)
-
-parser.add_option(
-    "-o", "--output", dest="htmlOutput", help="HTML Output File", metavar="output.html"
-)
-
-parser.add_option(
-    "-v", "--view", dest="view", action="store_true", help="Open in Browser"
-)
-
-parser.add_option(
-    "-N",
-    "--no-console",
-    dest="no_console",
-    action="store_true",
-    help="Do not print problems to console",
-)
-
-parser.add_option(
-    "--skip-journal-abbreviation-check",
-    action="store_true",
-    default=False,
-    help="Skip the journal title abbreviation check",
-)
-
-(options, args) = parser.parse_args()
-
 ### Backport Python 3 open(encoding="utf-8") to Python 2 ###
 # based on http://stackoverflow.com/questions/10971033/backporting-python-3-openencoding-utf-8-to-python-2
 
@@ -170,49 +117,8 @@ else:
         )
 
 
-### Handle Args ###
-
-print("INFO: Reading references from '" + options.bibFile + "'")
-try:
-    fIn = open(options.bibFile, "r", encoding="utf8")
-except IOError as e:
-    print(
-        "ERROR: Input bib file '"
-        + options.bibFile
-        + "' doesn't exist or is not readable"
-    )
-    sys.exit(-1)
-
-if options.no_console:
-    print("INFO: Will suppress problems on console")
-
-if options.htmlOutput:
-    print(
-        "INFO: Will output HTML to '"
-        + options.htmlOutput
-        + "'"
-        + (" and auto open in the default web browser" if options.view else "")
-    )
-
-# Filter by reference ID's that are used
+options = None
 usedIds = set()
-if options.auxFile:
-    print("INFO: Filtering by references found in '" + options.auxFile + "'")
-    try:
-        fInAux = open(options.auxFile, "r", encoding="utf8")
-        for auxLine in fInAux:
-            if auxLine.startswith("\\citation"):
-                entryIds = auxLine.split("{")[1].rstrip("} \n").split(", ")
-                for entryId in entryIds:
-                    if entryId != "":
-                        usedIds.add(entryId)
-        fInAux.close()
-    except IOError as e:
-        print(
-            "WARNING: Aux file '"
-            + options.auxFile
-            + "' doesn't exist -> not restricting entries"
-        )
 
 ### Methods ###
 
@@ -568,39 +474,176 @@ def handleEntryField(lineNumber, line):
         lastLine = lineNumber
 
 
-### Parse input file ###
+def buildOptionParser():
+    usage = (
+        "%prog [-b|--bib=<input.bib>] [-a|--aux=<input.aux>]"
+        + " [-o|--output=<output.html>] [-v|--view] [-N|--no-console]"
+        + " [--skip-journal-abbreviation-check] [-h|--help]"
+    )
 
-for (bibLineNumber, bibLine) in enumerate(fIn):
-    bibLine = bibLine.strip("\n")
+    parser = OptionParser(usage, prog="biblatex_check")
 
-    # Staring a new entry
-    if bibLine.startswith("@"):
-        handleNewEntryStarting(bibLine)
+    parser.add_option(
+        "-b",
+        "--bib",
+        dest="bibFile",
+        help="Bib File",
+        metavar="input.bib",
+        default="input.bib",
+    )
 
-    # Closing out the current entry
-    elif bibLine.startswith("}"):
-        handleEntryEnding(bibLineNumber, bibLine)
+    parser.add_option(
+        "-a",
+        "--aux",
+        dest="auxFile",
+        help="Aux File",
+        metavar="input.aux",
+        default="references.aux",
+    )
 
-    else:
-        handleEntryLine(bibLineNumber, bibLine)
+    parser.add_option(
+        "-o",
+        "--output",
+        dest="htmlOutput",
+        help="HTML Output File",
+        metavar="output.html",
+    )
 
-fIn.close()
-finalizeParsedEntries()
+    parser.add_option(
+        "-v", "--view", dest="view", action="store_true", help="Open in Browser"
+    )
 
-problemCount = (
-    counterMissingFields
-    + counterFlawedNames
-    + counterWrongFieldNames
-    + counterWrongTypes
-    + counterNonUniqueId
-    + counterMissingCommas
-)
+    parser.add_option(
+        "-N",
+        "--no-console",
+        dest="no_console",
+        action="store_true",
+        help="Do not print problems to console",
+    )
 
-# Write out our HTML file
-if options.htmlOutput:
-    html = open(options.htmlOutput, "w", encoding="utf8")
-    html.write(
-        """<!doctype html>
+    parser.add_option(
+        "--skip-journal-abbreviation-check",
+        action="store_true",
+        default=False,
+        help="Skip the journal title abbreviation check",
+    )
+
+    return parser
+
+
+def resetState():
+    global entriesIds, entriesProblemsHTML, parsedEntries, entriesById
+    global entryArticleId, entryAuthor, entryFields, entryFieldValues, entryHTML
+    global entryId, entryProblems, entryTitle, entryType
+    global counterFlawedNames, counterMissingCommas, counterMissingFields
+    global counterNonUniqueId, counterWrongFieldNames, counterWrongTypes
+    global lastLine, usedIds
+
+    entriesIds = []
+    entriesProblemsHTML = []
+    parsedEntries = []
+    entriesById = {}
+    entryArticleId = ""
+    entryAuthor = ""
+    entryFields = []
+    entryFieldValues = {}
+    entryHTML = ""
+    entryId = ""
+    entryProblems = []
+    entryTitle = ""
+    entryType = ""
+    counterFlawedNames = 0
+    counterMissingCommas = 0
+    counterMissingFields = 0
+    counterNonUniqueId = 0
+    counterWrongFieldNames = 0
+    counterWrongTypes = 0
+    lastLine = 0
+    usedIds = set()
+
+
+def main(argv=None):
+    """Run BibLaTeX checker CLI and return exit status code."""
+    global options, usedIds
+
+    resetState()
+    parser = buildOptionParser()
+    (options, _args) = parser.parse_args(argv)
+
+    print("INFO: Reading references from '" + options.bibFile + "'")
+    try:
+        fIn = open(options.bibFile, "r", encoding="utf8")
+    except IOError:
+        print(
+            "ERROR: Input bib file '"
+            + options.bibFile
+            + "' doesn't exist or is not readable"
+        )
+        return -1
+
+    if options.no_console:
+        print("INFO: Will suppress problems on console")
+
+    if options.htmlOutput:
+        print(
+            "INFO: Will output HTML to '"
+            + options.htmlOutput
+            + "'"
+            + (" and auto open in the default web browser" if options.view else "")
+        )
+
+    # Filter by reference ID's that are used
+    if options.auxFile:
+        print("INFO: Filtering by references found in '" + options.auxFile + "'")
+        try:
+            fInAux = open(options.auxFile, "r", encoding="utf8")
+            for auxLine in fInAux:
+                if auxLine.startswith("\\citation"):
+                    entryIds = auxLine.split("{")[1].rstrip("} \n").split(", ")
+                    for citedId in entryIds:
+                        if citedId != "":
+                            usedIds.add(citedId)
+            fInAux.close()
+        except IOError:
+            print(
+                "WARNING: Aux file '"
+                + options.auxFile
+                + "' doesn't exist -> not restricting entries"
+            )
+
+    ### Parse input file ###
+
+    for (bibLineNumber, bibLine) in enumerate(fIn):
+        bibLine = bibLine.strip("\n")
+
+        # Staring a new entry
+        if bibLine.startswith("@"):
+            handleNewEntryStarting(bibLine)
+
+        # Closing out the current entry
+        elif bibLine.startswith("}"):
+            handleEntryEnding(bibLineNumber, bibLine)
+
+        else:
+            handleEntryLine(bibLineNumber, bibLine)
+
+    fIn.close()
+    finalizeParsedEntries()
+
+    problemCount = (
+        counterMissingFields
+        + counterFlawedNames
+        + counterWrongFieldNames
+        + counterWrongTypes
+        + counterNonUniqueId
+        + counterMissingCommas
+    )
+
+    # Write out our HTML file
+    if options.htmlOutput:
+        html = open(options.htmlOutput, "w", encoding="utf8")
+        html.write(
+            """<!doctype html>
 <html>
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
@@ -865,35 +908,43 @@ $(document).ready(function(){
 </div>
 </div>
 """
-    )
-    html.write("<div class='info'><h2>Info</h2><ul>")
-    html.write("<li>bib file: " + options.bibFile + "</li>")
-    html.write("<li>aux file: " + options.auxFile + "</li>")
-    html.write("<li># entries with errors: " + str(len(entriesProblemsHTML)) + "</li>")
-    html.write("<li># problems: " + str(problemCount) + "</li><ul>")
-    html.write("<li># missing fields: " + str(counterMissingFields) + "</li>")
-    html.write("<li># flawed names: " + str(counterFlawedNames) + "</li>")
-    html.write("<li># wrong types: " + str(counterWrongTypes) + "</li>")
-    html.write("<li># non-unique id: " + str(counterNonUniqueId) + "</li>")
-    html.write("<li># wrong field: " + str(counterWrongFieldNames) + "</li>")
-    html.write("<li># missing comma: " + str(counterMissingCommas) + "</li>")
-    html.write("</ul></ul></div>")
+        )
+        html.write("<div class='info'><h2>Info</h2><ul>")
+        html.write("<li>bib file: " + options.bibFile + "</li>")
+        html.write("<li>aux file: " + options.auxFile + "</li>")
+        html.write(
+            "<li># entries with errors: " + str(len(entriesProblemsHTML)) + "</li>"
+        )
+        html.write("<li># problems: " + str(problemCount) + "</li><ul>")
+        html.write("<li># missing fields: " + str(counterMissingFields) + "</li>")
+        html.write("<li># flawed names: " + str(counterFlawedNames) + "</li>")
+        html.write("<li># wrong types: " + str(counterWrongTypes) + "</li>")
+        html.write("<li># non-unique id: " + str(counterNonUniqueId) + "</li>")
+        html.write("<li># wrong field: " + str(counterWrongFieldNames) + "</li>")
+        html.write("<li># missing comma: " + str(counterMissingCommas) + "</li>")
+        html.write("</ul></ul></div>")
 
-    entriesProblemsHTML.sort()
-    for problem in entriesProblemsHTML:
-        html.write(problem)
-    html.write("</body></html>")
-    html.close()
+        entriesProblemsHTML.sort()
+        for problem in entriesProblemsHTML:
+            html.write(problem)
+        html.write("</body></html>")
+        html.close()
 
-    if options.view:
-        import os
-        import pathlib
-        import webbrowser
+        if options.view:
+            import os
+            import pathlib
+            import webbrowser
 
-        webbrowser.open(pathlib.Path(os.path.abspath(html.name)).as_uri())
+            webbrowser.open(pathlib.Path(os.path.abspath(html.name)).as_uri())
 
-    print("SUCCESS: Report {} has been generated".format(options.htmlOutput))
+        print("SUCCESS: Report {} has been generated".format(options.htmlOutput))
 
-if problemCount > 0:
-    print("WARNING: Found {} problems.".format(problemCount))
-    sys.exit(-1)
+    if problemCount > 0:
+        print("WARNING: Found {} problems.".format(problemCount))
+        return -1
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
