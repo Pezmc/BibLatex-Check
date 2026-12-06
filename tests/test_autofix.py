@@ -390,3 +390,92 @@ def test_fix_without_renames_keeps_file_and_still_checks(tmp_path):
     assert bib_file.stat().st_mtime == 1
     assert result.returncode != 0
     assert "WARNING: Found 1 problems." in result.stdout
+
+
+def test_fix_renames_newer_field_aliases(tmp_path):
+    bib = (
+        "@misc{a,\n"
+        "  annote = {A},\n"
+        "  archiveprefix = {arXiv},\n"
+        "  primaryclass = {cs.SE},\n"
+        "  key = {k},\n"
+        "  pdf = {a.pdf},\n"
+        "}\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 5 fields" in result.stdout
+    assert fixed == (
+        bib.replace("annote", "annotation")
+        .replace("archiveprefix", "eprinttype")
+        .replace("primaryclass", "eprintclass")
+        .replace("  key", "  sortkey")
+        .replace("pdf =", "file =")
+    )
+
+
+def test_fix_renames_hard_entry_type_aliases(tmp_path):
+    bib = (
+        "@Conference{a,\n  title = {T},\n}\n"
+        "@electronic{b,\n  title = {T},\n}\n"
+        "@ www {c,\n  title = {T},\n}\n"
+        "@phdthesis{d,\n  title = {T},\n}\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "0 fields and 3 entry types" in result.stdout
+    assert fixed == (
+        bib.replace("@Conference", "@inproceedings")
+        .replace("@electronic", "@online")
+        .replace("@ www", "@ online")
+    )
+
+
+# Value: a BOM-led file still gets its first entry type renamed
+def test_fix_renames_entry_type_after_bom(tmp_path):
+    bib = "﻿@www{a,\n  author = {Doe, Jane},\n  title = {T},\n  url = {http://x},\n  year = {2020},\n}\n"
+    result, fixed = run_fix(bib, tmp_path)
+    assert "Fixed 0 fields and 1 entry types" in result.stdout
+    assert fixed.startswith("﻿@online{a,")
+
+
+# Value: --fix must never rewrite text inside a wrapped field value
+def test_fix_leaves_wrapped_value_lines_alone(tmp_path):
+    bib = (
+        "@article{a,\n"
+        "  abstract = {We map each\n"
+        "    key = value pair},\n"
+        "  address = {Ghent},\n"
+        "}\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+    assert "Fixed 1 fields" in result.stdout
+    assert fixed == bib.replace("  address", "  location")
+
+
+# Value: @string macro names are not fields, so renaming them breaks every reference
+def test_fix_leaves_string_macros_alone(tmp_path):
+    bib = '@string{\n  key = "Some Press"\n}\n\n@book{a,\n  publisher = key,\n}\n'
+    _result, fixed = run_fix(bib, tmp_path)
+    assert fixed == bib
+
+
+# Value: an @ line inside a field value is text, not a new entry to retype
+def test_fix_leaves_at_lines_inside_values_alone(tmp_path):
+    bib = "@misc{a,\n  note = {Text\n@www{literal}\n  },\n}\n"
+    _result, fixed = run_fix(bib, tmp_path)
+    assert fixed == bib
+
+
+# Value: a target set after a wrapped value closes, on the same line, still blocks the rename
+def test_fix_sees_target_after_a_wrapped_value_on_one_line(tmp_path):
+    bib = "@article{a,\n  journal = {Old},\n  abstract = {multi\n    line}, journaltitle = {New},\n}\n"
+    _result, fixed = run_fix(bib, tmp_path)
+    assert fixed == bib
+
+
+# Value: an @ line inside an open "..." value is text, not a new entry to retype
+def test_fix_leaves_at_lines_inside_quoted_values_alone(tmp_path):
+    bib = '@misc{a,\n  note = "Text\n@www{literal}\n",\n}\n'
+    _result, fixed = run_fix(bib, tmp_path)
+    assert fixed == bib
