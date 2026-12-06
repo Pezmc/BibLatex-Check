@@ -153,6 +153,31 @@ def test_fix_sees_target_indented_with_nbsp(tmp_path):
     assert fixed == bib
 
 
+# Value: protects=--fix never edits text inside a field value or an @string macro; fails_when=a value line that looks like "journal = {...}" is renamed, or an @string macro named like a field is renamed and its references break; why_new=other tests keep every value on one line and have no @string; seam=none; no_claim=values with unbalanced or escaped braces
+def test_fix_leaves_values_and_string_macros_alone(tmp_path):
+    bib = (
+        "@string{\n"
+        "  journal = {Nature}\n"
+        "}\n"
+        "@article{a,\n"
+        "  title = {An example:\n"
+        "    journal = {Computer}},\n"
+        "  note = \"A note:\n"
+        "    address = {Ghent}\",\n"
+        "  address = {Paris},\n"
+        "}\n"
+        "@book(b,\n"
+        "  school = {S},\n"
+        ")\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 2 fields" in result.stdout
+    assert fixed == bib.replace("  address = {Paris}", "  location = {Paris}").replace(
+        "  school = ", "  institution = "
+    )
+
+
 def test_fix_renames_in_bom_first_entry(tmp_path):
     bib = "﻿@book{a,\n  address = {Ghent},\n}\n"
     result, fixed = run_fix(bib, tmp_path)

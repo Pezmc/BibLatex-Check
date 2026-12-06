@@ -151,14 +151,26 @@ def fixEntryLines(entryLines):
         )
     )
 
+    # Field names sit at the entry's own nesting level, never inside a {} or "" value
+    level = 0 if re.match(r"[^{]*\(", entryLines[0]) else 1
+    depth = 0
+    inQuote = False
+
     fixedLines = []
     fixedCount = 0
     for line, match in zip(entryLines, matches):
         target = match and fieldAliases.get(match.group(2).lower())
-        if target and target not in presentFields:
+        if target and target not in presentFields and depth == level and not inQuote:
             line = match.group(1) + target + line[match.end(2) :]
             fixedCount += 1
         fixedLines.append(line)
+        for char in line:
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+            elif char == '"' and depth == level:
+                inQuote = not inQuote
 
     return fixedLines, fixedCount
 
@@ -190,8 +202,10 @@ def fixBibFile(bibFile):
     fixedCount = 0
     for entryLines in entries:
         header = "".join(entryLines[:1]).lstrip("\ufeff").lower()
-        # Text outside entries and @comment/@preamble blocks hold no fields
-        if not header.startswith("@") or re.match(r"@\s*(comment|preamble)(?![a-z])", header):
+        # Text outside entries and @comment/@preamble/@string blocks hold no fields
+        if not header.startswith("@") or re.match(
+            r"@\s*(comment|preamble|string)(?![a-z])", header
+        ):
             fixedLines.extend(entryLines)
             continue
 
