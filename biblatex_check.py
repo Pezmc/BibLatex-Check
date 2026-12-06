@@ -191,9 +191,13 @@ def findEntryFields(text, start, closer, raw):
             depth += 1
         elif char == "}" and depth:
             depth -= 1
-        # A \" accent inside a quoted value does not end it
-        elif char == '"' and not depth and not raw and text[i - 1] != "\\":
-            inQuote = not inQuote
+        elif char == '"' and not depth and not raw:
+            # A \" accent does not end a quoted value, but \\" (an escaped backslash) does
+            backslashStart = i
+            while text[backslashStart - 1] == "\\":
+                backslashStart -= 1
+            if (i - backslashStart) % 2 == 0:
+                inQuote = not inQuote
         i += 1
     return fields, len(text)
 
