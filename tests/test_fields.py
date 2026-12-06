@@ -338,3 +338,16 @@ def test_multivolume_fields_from_the_data_model_are_allowed(tmp_path):
     )
     res, _html = run_checker(bib, tmp_path)
     assert "not supported" not in res.stderr
+
+
+# Value: a % comment line between fields is not value text, so an unmatched { or " in it
+# does not swallow the fields after it
+def test_comment_line_with_unmatched_brace_or_quote_is_ignored(tmp_path):
+    bib = (
+        "@article{a,\n  author = {Doe, Jane},\n  % A comment with an unmatched { brace\n"
+        '  % and a stray " quote\n  title = {Title},\n  journaltitle = {Computer},\n'
+        "  year = {2020},\n}\n"
+    )
+    res, _html = run_checker(bib, tmp_path)
+    assert "PROBLEM" not in res.stderr
+    assert res.returncode == 0, res.stderr

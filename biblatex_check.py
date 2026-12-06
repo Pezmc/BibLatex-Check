@@ -851,6 +851,9 @@ def handleEntryLine(lineNumber, line):
 
     # A line that starts inside an open {...} or "..." value continues that value
     continuesValue = entryBraceDepth > 1 or entryInQuotes
+    # A % comment line between fields holds no field and opens no value
+    if not continuesValue and line.lstrip().startswith("%"):
+        return
     entryBraceDepth, entryInQuotes = scanValueState(line, entryBraceDepth, entryInQuotes)
 
     if "=" in line and not continuesValue:
