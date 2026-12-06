@@ -45,7 +45,7 @@ Specify these when calling the script.
 - -v (--view) Open in Browser. Use together with -o.
 - -N (--no-console) Do not print problems to console. An exit code is always returned.
 - `--skip-journal-abbreviation-check` Skip the journal title abbreviation check for bibliographies that use abbreviated journal names, such as `Phys. Rev. E`. All other checks still run.
-- `--fix` Rewrite the bib file in place, renaming BibTeX field names to their BibLaTeX names (`journal` to `journaltitle`, `address` to `location`, `school` to `institution`), then check the result. A field is left alone if its entry already has the BibLaTeX name. Only a field whose name starts its own line, with its `=` on that line, is renamed; one that follows `{` on the `@` line, or a comma on a line shared with another field, is left unchanged.
+- `--fix` Rewrite the bib file in place, renaming BibTeX field names to their BibLaTeX names (`journal` to `journaltitle`, `address` to `location`, `school` to `institution`), then check the result. A field is left alone if its entry already has the BibLaTeX name. Text inside field values, comments and `@comment`/`@preamble`/`@string` blocks is never changed.
 
 ## Help
 

@@ -63,7 +63,7 @@ def test_fix_skips_field_when_target_already_present(tmp_path):
     assert fixed == bib
 
 
-# Value: protects=no duplicate target field when the target shares a line with another field or sits on the @ line; fails_when=target presence only reads the first field at the start of each line; why_new=other skip tests put each field on its own line; seam=none; no_claim=renaming fields that are not first on their line (unsupported)
+# Value: protects=no duplicate target field when the target shares a line with another field or sits on the @ line; fails_when=target presence only reads the first field at the start of each line; why_new=other skip tests put each field on its own line; seam=none; no_claim=renaming fields that share a line (covered elsewhere)
 def test_fix_skips_when_target_shares_a_line(tmp_path):
     bib = (
         "@article{a,\n"
@@ -201,6 +201,41 @@ def test_fix_tracks_paren_entries_and_ignores_comment_quotes(tmp_path):
     assert "Fixed 2 fields" in result.stdout
     assert fixed == bib.replace("  address = {Paris}", "  location = {Paris}").replace(
         "  journal = ", "  journaltitle = "
+    )
+
+
+# Value: protects=--fix only reads real entry fields, wherever they sit; fails_when=an "@" line or "name =" text inside a value is taken as an entry or a field (renaming value text or blocking a real rename), or a field after "{" on the @ line, after a comma on a shared line, or with "=" on the next line is missed; why_new=other tests keep each field first on its own line and no value holds "@" or "name ="; seam=none; no_claim=malformed entries with unbalanced braces
+def test_fix_finds_fields_anywhere_and_ignores_value_text(tmp_path):
+    bib = (
+        "@article{a, journal = {J}, school = {S},\n"
+        "  address\n"
+        "    = {Ghent},\n"
+        "}\n"
+        "@misc{b,\n"
+        "  title = {An example of {location = Paris}},\n"
+        "  note = {Cite it as\n"
+        "@book{example,\n"
+        "  address = {Paris},\n"
+        "}},\n"
+        "  address = {Ghent},\n"
+        "}\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 4 fields" in result.stdout
+    assert fixed == (
+        "@article{a, journaltitle = {J}, institution = {S},\n"
+        "  location\n"
+        "    = {Ghent},\n"
+        "}\n"
+        "@misc{b,\n"
+        "  title = {An example of {location = Paris}},\n"
+        "  note = {Cite it as\n"
+        "@book{example,\n"
+        "  address = {Paris},\n"
+        "}},\n"
+        "  location = {Ghent},\n"
+        "}\n"
     )
 
 

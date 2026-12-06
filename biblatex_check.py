@@ -137,92 +137,86 @@ def resolveAliasedRequiredFields(entryRequiredFields, requiredFieldsDict):
     return entryRequiredFields
 
 
-fieldNamePattern = re.compile(r"^(\s*)([A-Za-z_-]+)(\s*=)")
+# An entry starts with "@type{" or "@type(" at the start of a line
+entryHeaderPattern = re.compile(r"(?<![^\n\r])\ufeff?[ \t]*@[ \t]*([A-Za-z]\w*)\s*([{(])")
+# A field name, after any whitespace and % comments, followed by "="
+fieldNamePattern = re.compile(r"(?:\s|%[^\n\r]*)*([A-Za-z_-]+)\s*=")
+commentPattern = re.compile(r"%[^\n\r]*")
 
 
-def fixEntryLines(entryLines, fieldLevel):
-    """Rename aliased fields, unless the entry already has the target field."""
-    matches = [fieldNamePattern.match(line) for line in entryLines]
-    # A field name starts a line or follows "{" or ","; its "=" may be on the next line
-    presentFields = set(
-        name.lower()
-        for name in re.findall(
-            r"(?:^|[{,])[^\S\n]*([A-Za-z_-]+)\s*=", "".join(entryLines), re.MULTILINE
-        )
-    )
+def findEntryFields(text, start, closer):
+    """Find the field names of the entry whose body starts at `start`.
 
-    fixedLines = []
-    fixedCount = 0
-    for line, match, atFieldLevel in zip(entryLines, matches, fieldLevel):
-        target = atFieldLevel and match and fieldAliases.get(match.group(2).lower())
-        if target and target not in presentFields:
-            line = match.group(1) + target + line[match.end(2) :]
-            fixedCount += 1
-        fixedLines.append(line)
-
-    return fixedLines, fixedCount
+    Returns the (start, end) span of each field name, skipping anything inside
+    {} or "" values and % comments, and the index just past the entry's closer.
+    """
+    fields = []
+    depth = 0
+    inQuote = False
+    expectField = False  # the entry key comes first, then a field after each ","
+    i = start
+    while i < len(text):
+        char = text[i]
+        if not depth and not inQuote:
+            if expectField:
+                expectField = False
+                match = fieldNamePattern.match(text, i)
+                if match:
+                    fields.append(match.span(1))
+                    i = match.end()
+                    continue
+            if char == closer:
+                return fields, i + 1
+            if char == ",":
+                expectField = True
+            elif char == "%":
+                i = commentPattern.match(text, i).end()
+                continue
+        if char == "{":
+            depth += 1
+        elif char == "}" and depth:
+            depth -= 1
+        elif char == '"' and not depth:
+            inQuote = not inQuote
+        i += 1
+    return fields, len(text)
 
 
 def fixBibFile(bibFile):
     """Rewrite BibTeX field names to their BibLaTeX names in place."""
     with open(bibFile, "r", encoding="utf8", newline="") as fh:
-        lines = fh.readlines()
+        text = fh.read()
 
-    # Split the file into entries, each from its '@' line to its closing "}" or ")",
-    # and note which lines start outside any {} or "" value, where field names sit
-    entries = [[]]
-    fieldLevels = [[]]
-    closer = None  # None outside an entry, "" before its opening delimiter
-    depth = 0
-    inQuote = False
-    for line in lines:
-        if line.lstrip("\ufeff").startswith("@"):
-            entries.append([])
-            fieldLevels.append([])
-            closer, depth, inQuote = "", 0, False
-        entries[-1].append(line)
-        fieldLevels[-1].append(bool(closer) and depth == 0 and not inQuote)
-        # Comment lines don't change the nesting
-        if closer is None or line.lstrip().startswith("%"):
+    renames = []
+    position = 0
+    while True:
+        header = entryHeaderPattern.search(text, position)
+        if not header:
+            break
+        closer = "}" if header.group(2) == "{" else ")"
+        fields, position = findEntryFields(text, header.end(), closer)
+        # @comment, @preamble and @string blocks hold no entry fields
+        if header.group(1).lower() in ("comment", "preamble", "string"):
             continue
-        for char in line:
-            if closer == "":
-                if char in "{(":
-                    closer = "}" if char == "{" else ")"
-            elif char == "{":
-                depth += 1
-            elif char == "}" and depth:
-                depth -= 1
-            elif char == closer and not depth and not inQuote:
-                closer = None
-                break
-            elif char == '"' and not depth:
-                inQuote = not inQuote
-        if closer is None:
-            # Text after the entry closes is a comment, not part of the entry
-            entries.append([])
-            fieldLevels.append([])
+        names = [text[fieldStart:fieldEnd].lower() for fieldStart, fieldEnd in fields]
+        presentNames = set(names)
+        for (fieldStart, fieldEnd), name in zip(fields, names):
+            target = fieldAliases.get(name)
+            # Leave the field alone if the entry already has the BibLaTeX name
+            if target and target not in presentNames:
+                renames.append((fieldStart, fieldEnd, target))
 
-    fixedLines = []
-    fixedCount = 0
-    for entryLines, fieldLevel in zip(entries, fieldLevels):
-        header = "".join(entryLines[:1]).lstrip("\ufeff").lower()
-        # Text outside entries and @comment/@preamble/@string blocks hold no fields
-        if not header.startswith("@") or re.match(
-            r"@\s*(comment|preamble|string)(?![a-z])", header
-        ):
-            fixedLines.extend(entryLines)
-            continue
-
-        entryFixedLines, entryFixedCount = fixEntryLines(entryLines, fieldLevel)
-        fixedLines.extend(entryFixedLines)
-        fixedCount += entryFixedCount
-
-    if fixedCount:
+    if renames:
+        parts = []
+        last = 0
+        for fieldStart, fieldEnd, target in renames:
+            parts += [text[last:fieldStart], target]
+            last = fieldEnd
+        parts.append(text[last:])
         with open(bibFile, "w", encoding="utf8", newline="") as fh:
-            fh.writelines(fixedLines)
+            fh.write("".join(parts))
 
-    return fixedCount
+    return len(renames)
 
 
 def generateEntryProblemsHTML(
