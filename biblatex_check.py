@@ -140,7 +140,7 @@ def resolveAliasedRequiredFields(entryRequiredFields, requiredFieldsDict):
 fieldNamePattern = re.compile(r"^(\s*)([A-Za-z_-]+)(\s*=)")
 
 
-def fixEntryLines(entryLines):
+def fixEntryLines(entryLines, fieldLevel):
     """Rename aliased fields, unless the entry already has the target field."""
     matches = [fieldNamePattern.match(line) for line in entryLines]
     # A field name starts a line or follows "{" or ","; its "=" may be on the next line
@@ -151,26 +151,14 @@ def fixEntryLines(entryLines):
         )
     )
 
-    # Field names sit at the entry's own nesting level, never inside a {} or "" value
-    level = 0 if re.match(r"[^{]*\(", entryLines[0]) else 1
-    depth = 0
-    inQuote = False
-
     fixedLines = []
     fixedCount = 0
-    for line, match in zip(entryLines, matches):
-        target = match and fieldAliases.get(match.group(2).lower())
-        if target and target not in presentFields and depth == level and not inQuote:
+    for line, match, atFieldLevel in zip(entryLines, matches, fieldLevel):
+        target = atFieldLevel and match and fieldAliases.get(match.group(2).lower())
+        if target and target not in presentFields:
             line = match.group(1) + target + line[match.end(2) :]
             fixedCount += 1
         fixedLines.append(line)
-        for char in line:
-            if char == "{":
-                depth += 1
-            elif char == "}":
-                depth -= 1
-            elif char == '"' and depth == level:
-                inQuote = not inQuote
 
     return fixedLines, fixedCount
 
@@ -180,27 +168,44 @@ def fixBibFile(bibFile):
     with open(bibFile, "r", encoding="utf8", newline="") as fh:
         lines = fh.readlines()
 
-    # Each entry runs from its '@' line to the brace that closes it
+    # Split the file into entries, each from its '@' line to its closing "}" or ")",
+    # and note which lines start outside any {} or "" value, where field names sit
     entries = [[]]
-    depth = None
-    opened = False
+    fieldLevels = [[]]
+    closer = None  # None outside an entry, "" before its opening delimiter
+    depth = 0
+    inQuote = False
     for line in lines:
         if line.lstrip("\ufeff").startswith("@"):
             entries.append([])
-            depth = 0
-            opened = False
+            fieldLevels.append([])
+            closer, depth, inQuote = "", 0, False
         entries[-1].append(line)
-        if depth is not None:
-            depth += line.count("{") - line.count("}")
-            opened = opened or "{" in line
-            if opened and depth <= 0:
-                # Text after the closing brace is a comment, not part of the entry
-                entries.append([])
-                depth = None
+        fieldLevels[-1].append(bool(closer) and depth == 0 and not inQuote)
+        # Comment lines don't change the nesting
+        if closer is None or line.lstrip().startswith("%"):
+            continue
+        for char in line:
+            if closer == "":
+                if char in "{(":
+                    closer = "}" if char == "{" else ")"
+            elif char == "{":
+                depth += 1
+            elif char == "}" and depth:
+                depth -= 1
+            elif char == closer and not depth and not inQuote:
+                closer = None
+                break
+            elif char == '"' and not depth:
+                inQuote = not inQuote
+        if closer is None:
+            # Text after the entry closes is a comment, not part of the entry
+            entries.append([])
+            fieldLevels.append([])
 
     fixedLines = []
     fixedCount = 0
-    for entryLines in entries:
+    for entryLines, fieldLevel in zip(entries, fieldLevels):
         header = "".join(entryLines[:1]).lstrip("\ufeff").lower()
         # Text outside entries and @comment/@preamble/@string blocks hold no fields
         if not header.startswith("@") or re.match(
@@ -209,7 +214,7 @@ def fixBibFile(bibFile):
             fixedLines.extend(entryLines)
             continue
 
-        entryFixedLines, entryFixedCount = fixEntryLines(entryLines)
+        entryFixedLines, entryFixedCount = fixEntryLines(entryLines, fieldLevel)
         fixedLines.extend(entryFixedLines)
         fixedCount += entryFixedCount
 

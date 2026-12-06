@@ -178,6 +178,32 @@ def test_fix_leaves_values_and_string_macros_alone(tmp_path):
     )
 
 
+# Value: protects=--fix finds where entries and values end for (...) entries and despite quotes in % comments; fails_when=a ( entry ends at the first balanced braces or never ends, or a quote in a % comment line flips the value tracking; why_new=other ( tests have no braced value before the field and no text after the entry, and no comment holds a quote; seam=none; no_claim=% comments that hold braces in other positions
+def test_fix_tracks_paren_entries_and_ignores_comment_quotes(tmp_path):
+    bib = (
+        "@book(b,\n"
+        "  title = {Title},\n"
+        "  address = {Paris},\n"
+        ")\n"
+        "@book(c,\n"
+        '  title = "T",\n'
+        ")\n"
+        "address = a note\n"
+        "@article{a,\n"
+        '% a "quoted comment\n'
+        '  note = "Example:\n'
+        "  address = {Ghent}\",\n"
+        "  journal = {J},\n"
+        "}\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 2 fields" in result.stdout
+    assert fixed == bib.replace("  address = {Paris}", "  location = {Paris}").replace(
+        "  journal = ", "  journaltitle = "
+    )
+
+
 def test_fix_renames_in_bom_first_entry(tmp_path):
     bib = "﻿@book{a,\n  address = {Ghent},\n}\n"
     result, fixed = run_fix(bib, tmp_path)
