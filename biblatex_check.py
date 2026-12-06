@@ -138,7 +138,7 @@ def resolveAliasedRequiredFields(entryRequiredFields, requiredFieldsDict):
 
 
 # An entry header such as "@article{" or "@book (" outside any other entry
-entryHeaderPattern = re.compile(r"@[ \t]*([A-Za-z]\w*)\s*([{(])")
+entryHeaderPattern = re.compile(r"@\s*([A-Za-z]\w*)\s*([{(])")
 fieldNamePattern = re.compile(r"[A-Za-z_-]+")
 commentPattern = re.compile(r"%[^\n\r]*")
 outsideMarkPattern = re.compile(r"[@%]")
@@ -160,13 +160,16 @@ def findEntryFields(text, start, closer, raw):
     """Find the field names of the entry whose body starts at `start`.
 
     Returns the (start, end) span of each field name, skipping anything inside
-    {} or "" values and % comments, and the index just past the entry's closer.
-    A raw body (@comment) is plain text that only has to balance its braces.
+    {} or "" values and % comments, the index just past the entry's closer, and
+    whether the entry is ambiguous. A raw body (@comment) is plain text that only
+    has to balance its braces.
     """
     fields = []
     depth = 0
     inQuote = False
-    expectField = False  # the entry key comes first, then a field after each ","
+    ambiguous = False
+    inKey = True  # the entry key, which may hold a "%", runs to the first "," or line end
+    expectField = False  # a field name may follow each ","
     i = start
     while i < len(text):
         char = text[i]
@@ -181,10 +184,13 @@ def findEntryFields(text, start, closer, raw):
                         i = afterName + 1
                         continue
             if char == closer:
-                return fields, i + 1
+                return fields, i + 1, ambiguous
             if not raw and char == ",":
                 expectField = True
-            elif not raw and char == "%":
+                inKey = False
+            elif char in "\n\r":
+                inKey = False
+            elif not raw and not inKey and char == "%":
                 i = commentPattern.match(text, i).end()
                 continue
         if char == "{":
@@ -192,14 +198,16 @@ def findEntryFields(text, start, closer, raw):
         elif char == "}" and depth:
             depth -= 1
         elif char == '"' and not depth and not raw:
-            # A \" accent does not end a quoted value, but \\" (an escaped backslash) does
+            inQuote = not inQuote
+            # A quoted value ending in an odd run of backslashes reads either as a
+            # string ending in "\" or as an unbraced \" accent, so it can't be trusted
             backslashStart = i
             while text[backslashStart - 1] == "\\":
                 backslashStart -= 1
-            if (i - backslashStart) % 2 == 0:
-                inQuote = not inQuote
+            if (i - backslashStart) % 2:
+                ambiguous = True
         i += 1
-    return fields, len(text)
+    return fields, len(text), ambiguous
 
 
 def fixBibFile(bibFile):
@@ -224,9 +232,12 @@ def fixBibFile(bibFile):
 
         entryType = header.group(1).lower()
         closer = "}" if header.group(2) == "{" else ")"
-        fields, position = findEntryFields(
+        fields, position, ambiguous = findEntryFields(
             text, header.end(), closer, raw=entryType == "comment"
         )
+        # From an ambiguous quoted value on, entries can't be told apart from value text
+        if ambiguous:
+            break
         # @comment, @preamble and @string blocks hold no entry fields
         if entryType in ("comment", "preamble", "string"):
             continue

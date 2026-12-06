@@ -45,7 +45,7 @@ Specify these when calling the script.
 - -v (--view) Open in Browser. Use together with -o.
 - -N (--no-console) Do not print problems to console. An exit code is always returned.
 - `--skip-journal-abbreviation-check` Skip the journal title abbreviation check for bibliographies that use abbreviated journal names, such as `Phys. Rev. E`. All other checks still run.
-- `--fix` Rewrite the bib file in place, renaming BibTeX field names to their BibLaTeX names (`journal` to `journaltitle`, `address` to `location`, `school` to `institution`), then check the result. A field is left alone if its entry already has the BibLaTeX name. Text inside field values, comments and `@comment`/`@preamble`/`@string` blocks is never changed.
+- `--fix` Rewrite the bib file in place, renaming BibTeX field names to their BibLaTeX names (`journal` to `journaltitle`, `address` to `location`, `school` to `institution`), then check the result. A field is left alone if its entry already has the BibLaTeX name. Text inside field values, comments and `@comment`/`@preamble`/`@string` blocks is never changed. If a quoted value ends in a backslash (such as `"C:\"`), `--fix` can't tell where it ends, so it leaves that entry and the rest of the file unchanged.
 
 ## Help
 

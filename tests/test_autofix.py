@@ -239,28 +239,51 @@ def test_fix_finds_fields_anywhere_and_ignores_value_text(tmp_path):
     )
 
 
-# Value: protects=--fix reads @comment bodies as plain text, finds entries anywhere outside other entries, and keeps quoted values with \\" accents whole but ends them at \\\\"; fails_when=a % or " in an @comment hides every later entry, an entry after another on the same line is missed, a \\" accent ends a quoted value early, a \\\\" does not end one, or a % comment between a field name and "=" hides the field; why_new=no other test has these in one file; seam=none; no_claim=@comment blocks with unbalanced braces
-def test_fix_handles_comment_bodies_inline_entries_and_accents(tmp_path):
+# Value: protects=--fix reads @comment bodies as plain text and finds every real entry; fails_when=a % or " in an @comment hides every later entry, an entry after another on the same line or with a line break after "@" is missed, a \\" (escaped backslash) does not end a quoted value, a % in an entry key is read as a comment, or a % comment between a field name and "=" hides the field; why_new=no other test has these in one file; seam=none; no_claim=@comment blocks with unbalanced braces
+def test_fix_handles_comment_bodies_and_entry_forms(tmp_path):
     bib = (
         "@comment{Coverage is 100% complete}\n"
         '@comment{He said "hi}\n'
         "@misc{a, title = {A}} @article{b, journal = {J}}\n"
-        '@book{c, title = "A \\"{o}, address = hidden", address = {Ghent}}\n'
         '@misc{e, title = "Break \\\\", note = "Keep, address = text", school = {S}}\n'
         "@thesis{d,\n"
         "  school % where\n"
         "    = {S},\n"
         "}\n"
+        "@\n"
+        "article{f, journal = {J}}\n"
+        "@article{doi:10.1%2Fx,\n"
+        "  address = {A},\n"
+        "}\n"
     )
     result, fixed = run_fix(bib, tmp_path)
 
-    assert "Fixed 4 fields" in result.stdout
+    assert "Fixed 5 fields" in result.stdout
     assert fixed == (
         bib.replace("journal = {J}", "journaltitle = {J}")
-        .replace("address = {Ghent}", "location = {Ghent}")
         .replace("school = {S}}", "institution = {S}}")
         .replace("  school % where", "  institution % where")
+        .replace("  address = {A}", "  location = {A}")
     )
+
+
+# Value: protects=--fix never guesses past a quoted value that ends in an odd run of backslashes; fails_when=such a value ("C:\" in valid BibTeX, or an unbraced \" accent) is read one way and the rest of the file is scanned with the wrong quote state, creating a duplicate field or renaming value text; why_new=no other test has a backslash before a closing quote; seam=none; no_claim=renames after that point (they are skipped on purpose)
+def test_fix_stops_at_an_ambiguous_quoted_value(tmp_path):
+    bib = (
+        "@article{a,\n"
+        "  journal = {J},\n"
+        "}\n"
+        "@article{b,\n"
+        "  journal = {J},\n"
+        '  note = "C:\\",\n'
+        "  journaltitle = {T},\n"
+        "}\n"
+        '@book{c, title = "A \\"{o}, address = hidden", address = {Ghent}}\n'
+    )
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 1 fields" in result.stdout
+    assert fixed == bib.replace("  journal = {J},\n}", "  journaltitle = {J},\n}", 1)
 
 
 # Value: protects=--fix stays fast on runs of % comment lines inside an entry; fails_when=the gap before a field name is skipped with a backtracking regex, which goes exponential when no field follows the comments; why_new=no other test has a long comment run; seam=none; no_claim=timing on very slow machines
