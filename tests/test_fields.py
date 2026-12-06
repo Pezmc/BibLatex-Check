@@ -291,3 +291,18 @@ def test_value_and_entry_closing_on_one_line_keeps_the_entry(tmp_path):
     res, _html = run_checker(bib, tmp_path)
     assert "field 'publisher' is not supported by type 'article'" in res.stderr
     assert "unbalanced" not in res.stderr
+
+
+# Value: text after the brace that closes an entry is a comment, even with a stray {
+def test_brace_in_comment_after_closing_brace_is_ignored(tmp_path):
+    res, _html = run_checker(ARTICLE.replace("%s}", "} % see {draft"), tmp_path)
+    assert "unbalanced" not in res.stderr
+    assert res.returncode == 0, res.stderr
+
+
+# Value: @comment text that looks like an alias and its target is not an alias conflict
+def test_comment_block_is_not_checked_for_alias_conflicts(tmp_path):
+    bib = "@comment{c,\n  journal = {old},\n  journaltitle = {new},\n}\n" + ARTICLE % ""
+    res, _html = run_checker(bib, tmp_path)
+    assert "are aliases" not in res.stderr
+    assert res.returncode == 0, res.stderr

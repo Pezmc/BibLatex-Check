@@ -629,13 +629,16 @@ def resolveCrossrefFields(entry, entriesMap):
 
 def scanValueState(line, depth, inQuotes):
     """Track brace depth and whether a "..." value is open (quotes count only at depth 1,
-    and an accent such as \\" is not a quote)."""
+    and an accent such as \\" is not a quote). Text after the brace that closes the
+    entry is a comment, so the scan stops there."""
     backslashes = 0
     for char in line:
         if char == "{":
             depth += 1
         elif char == "}":
             depth -= 1
+            if depth <= 0:
+                return depth, False
         elif char == '"' and depth == 1 and backslashes % 2 == 0:
             inQuotes = not inQuotes
         backslashes = backslashes + 1 if char == "\\" else 0
@@ -695,7 +698,11 @@ def handleEntryEnding(lineNumber, line, unclosed=False):
         counterWrongFieldNames += 1
 
     # biblatex accepts an alias or its target, never both
-    if entryId in usedIds or not usedIds:
+    if (entryId in usedIds or not usedIds) and entryType.lower() not in (
+        "string",
+        "comment",
+        "preamble",
+    ):
         for alias, target in sorted(fieldAliases.items()):
             if alias in entryFields and target in entryFields:
                 entryProblems.append(
