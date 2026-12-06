@@ -137,18 +137,31 @@ def resolveAliasedRequiredFields(entryRequiredFields, requiredFieldsDict):
     return entryRequiredFields
 
 
-# An entry starts with "@type{" or "@type(" at the start of a line
-entryHeaderPattern = re.compile(r"(?<![^\n\r])\ufeff?[ \t]*@[ \t]*([A-Za-z]\w*)\s*([{(])")
-# A field name, after any whitespace and % comments, followed by "="
-fieldNamePattern = re.compile(r"(?:\s|%[^\n\r]*)*([A-Za-z_-]+)\s*=")
+# An entry header such as "@article{" or "@book (" outside any other entry
+entryHeaderPattern = re.compile(r"@[ \t]*([A-Za-z]\w*)\s*([{(])")
+fieldNamePattern = re.compile(r"[A-Za-z_-]+")
 commentPattern = re.compile(r"%[^\n\r]*")
+outsideMarkPattern = re.compile(r"[@%]")
 
 
-def findEntryFields(text, start, closer):
+def skipGap(text, i):
+    """Return the index of the first character at or after i that is not whitespace or a % comment."""
+    while i < len(text):
+        if text[i].isspace():
+            i += 1
+        elif text[i] == "%":
+            i = commentPattern.match(text, i).end()
+        else:
+            break
+    return i
+
+
+def findEntryFields(text, start, closer, raw):
     """Find the field names of the entry whose body starts at `start`.
 
     Returns the (start, end) span of each field name, skipping anything inside
     {} or "" values and % comments, and the index just past the entry's closer.
+    A raw body (@comment) is plain text that only has to balance its braces.
     """
     fields = []
     depth = 0
@@ -160,23 +173,26 @@ def findEntryFields(text, start, closer):
         if not depth and not inQuote:
             if expectField:
                 expectField = False
-                match = fieldNamePattern.match(text, i)
-                if match:
-                    fields.append(match.span(1))
-                    i = match.end()
-                    continue
+                name = fieldNamePattern.match(text, skipGap(text, i))
+                if name:
+                    afterName = skipGap(text, name.end())
+                    if afterName < len(text) and text[afterName] == "=":
+                        fields.append(name.span())
+                        i = afterName + 1
+                        continue
             if char == closer:
                 return fields, i + 1
-            if char == ",":
+            if not raw and char == ",":
                 expectField = True
-            elif char == "%":
+            elif not raw and char == "%":
                 i = commentPattern.match(text, i).end()
                 continue
         if char == "{":
             depth += 1
         elif char == "}" and depth:
             depth -= 1
-        elif char == '"' and not depth:
+        # A \" accent inside a quoted value does not end it
+        elif char == '"' and not depth and not raw and text[i - 1] != "\\":
             inQuote = not inQuote
         i += 1
     return fields, len(text)
@@ -190,13 +206,25 @@ def fixBibFile(bibFile):
     renames = []
     position = 0
     while True:
-        header = entryHeaderPattern.search(text, position)
-        if not header:
+        # Outside entries, look for the next "@", skipping % comment lines
+        mark = outsideMarkPattern.search(text, position)
+        if not mark:
             break
+        if mark.group() == "%":
+            position = commentPattern.match(text, mark.start()).end()
+            continue
+        header = entryHeaderPattern.match(text, mark.start())
+        if not header:
+            position = mark.start() + 1
+            continue
+
+        entryType = header.group(1).lower()
         closer = "}" if header.group(2) == "{" else ")"
-        fields, position = findEntryFields(text, header.end(), closer)
+        fields, position = findEntryFields(
+            text, header.end(), closer, raw=entryType == "comment"
+        )
         # @comment, @preamble and @string blocks hold no entry fields
-        if header.group(1).lower() in ("comment", "preamble", "string"):
+        if entryType in ("comment", "preamble", "string"):
             continue
         names = [text[fieldStart:fieldEnd].lower() for fieldStart, fieldEnd in fields]
         presentNames = set(names)

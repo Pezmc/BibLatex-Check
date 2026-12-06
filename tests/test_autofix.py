@@ -239,6 +239,37 @@ def test_fix_finds_fields_anywhere_and_ignores_value_text(tmp_path):
     )
 
 
+# Value: protects=--fix reads @comment bodies as plain text, finds entries anywhere outside other entries, and keeps quoted values with \\" accents whole; fails_when=a % or " in an @comment hides every later entry, an entry after another on the same line is missed, a \\" accent ends a quoted value early, or a % comment between a field name and "=" hides the field; why_new=no other test has these in one file; seam=none; no_claim=@comment blocks with unbalanced braces
+def test_fix_handles_comment_bodies_inline_entries_and_accents(tmp_path):
+    bib = (
+        "@comment{Coverage is 100% complete}\n"
+        '@comment{He said "hi}\n'
+        "@misc{a, title = {A}} @article{b, journal = {J}}\n"
+        '@book{c, title = "A \\"{o}, address = hidden", address = {Ghent}}\n'
+        "@thesis{d,\n"
+        "  school % where\n"
+        "    = {S},\n"
+        "}\n"
+    )
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 3 fields" in result.stdout
+    assert fixed == (
+        bib.replace("journal = {J}", "journaltitle = {J}")
+        .replace("address = {Ghent}", "location = {Ghent}")
+        .replace("  school % where", "  institution % where")
+    )
+
+
+# Value: protects=--fix stays fast on runs of % comment lines inside an entry; fails_when=the gap before a field name is skipped with a backtracking regex, which goes exponential when no field follows the comments; why_new=no other test has a long comment run; seam=none; no_claim=timing on very slow machines
+def test_fix_is_fast_on_comment_runs(tmp_path):
+    bib = "@article{b,\n  journal = {J},\n" + "%% comment\n" * 40 + "%" * 60 + "\n}\n"
+    result, fixed = run_fix(bib, tmp_path)
+
+    assert "Fixed 1 fields" in result.stdout
+    assert fixed == bib.replace("journal = ", "journaltitle = ")
+
+
 def test_fix_renames_in_bom_first_entry(tmp_path):
     bib = "﻿@book{a,\n  address = {Ghent},\n}\n"
     result, fixed = run_fix(bib, tmp_path)
