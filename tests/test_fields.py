@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import sys
 
@@ -119,14 +120,14 @@ def test_required_field_alias_types_are_checked_against_their_targets_field_list
   editor = {Doe, Jane},
   title = {Encyclopedia},
   volumes = {3},
-  volume = {1},
+  pages = {1--2},
   year = {2020},
 }
 """
     res, _html = run_checker(bib, tmp_path)
     assert "field 'journaltitle' is not supported by type 'phdthesis'" in res.stderr
     assert "field 'publisher' is not supported by type 'electronic'" in res.stderr
-    assert "field 'volume' is not supported by type 'mvreference'" in res.stderr
+    assert "field 'pages' is not supported by type 'mvreference'" in res.stderr
     assert "WARNING: Found 3 problems." in res.stdout
 
 
@@ -306,3 +307,34 @@ def test_comment_block_is_not_checked_for_alias_conflicts(tmp_path):
     res, _html = run_checker(bib, tmp_path)
     assert "are aliases" not in res.stderr
     assert res.returncode == 0, res.stderr
+
+
+# Value: biblatex splits eventdate into parts (blx-dm.def), so eventyear is valid on proceedings
+def test_event_date_parts_are_allowed_where_eventdate_is(tmp_path):
+    bib = (
+        "@inproceedings{p,\n  author = {Doe, Jane},\n  title = {T},\n  booktitle = {B},\n"
+        "  year = {2020},\n  eventyear = {2019},\n  eventendmonth = {6},\n}\n"
+    )
+    res, html = run_checker(bib, tmp_path)
+    assert "eventyear" not in res.stderr
+    assert "eventendmonth" not in res.stderr
+    optional = re.search(r"Optional fields not set: ([^<]*)", html).group(1)
+    assert "eventdate" in optional
+    assert "eventyear" not in optional
+
+
+# Value: the date parts stay tied to their date field, so eventyear on @article is still flagged
+def test_event_date_parts_are_not_supported_without_eventdate(tmp_path):
+    res, _html = run_checker(ARTICLE % "  eventyear = {2019},\n", tmp_path)
+    assert "field 'eventyear' is not supported by type 'article'" in res.stderr
+
+
+# Value: blx-dm.def allows volume on multi-volume works and author on @mvcollection
+def test_multivolume_fields_from_the_data_model_are_allowed(tmp_path):
+    bib = (
+        "@mvbook{m,\n  author = {Doe, Jane},\n  title = {T},\n  year = {2020},\n  volume = {2},\n}\n"
+        "@mvcollection{c,\n  author = {Doe, Jane},\n  editor = {Roe, R},\n  title = {T},\n"
+        "  year = {2020},\n  volume = {2},\n}\n"
+    )
+    res, _html = run_checker(bib, tmp_path)
+    assert "not supported" not in res.stderr

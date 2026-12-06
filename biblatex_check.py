@@ -97,7 +97,9 @@ optionalEntryFields = {
         "commentator", "introduction", "foreword", "afterword", "subtitle",
         "titleaddon", "language", "origlanguage", "edition", "volumes", "series",
         "number", "note", "publisher", "location", "isbn", "pagetotal", "addendum",
-        "pubstate", "doi", "eprint", "eprintclass", "eprinttype", "url", "urldate"
+        "pubstate", "doi", "eprint", "eprintclass", "eprinttype", "url", "urldate",
+        # the manual omits volume, but blx-dm.def allows it
+        "volume"
     ],
     "inbook": [
         "bookauthor", "editor", "editora", "editorb", "editorc", "translator",
@@ -122,6 +124,8 @@ optionalEntryFields = {
         "eprint", "eprintclass", "eprinttype", "url", "urldate"
     ],
     "mvcollection": [
+        # the manual omits author and volume, but blx-dm.def allows them
+        "author", "volume",
         "editora", "editorb", "editorc", "translator", "annotator", "commentator",
         "introduction", "foreword", "afterword", "subtitle", "titleaddon", "language",
         "origlanguage", "edition", "volumes", "series", "number", "note", "publisher",
@@ -339,11 +343,31 @@ def supportedFields(fieldListType):
     return flattenFieldNames(required) + optionalEntryFields[fieldListType]
 
 
+# biblatex splits each date field into parts a bib file may set directly (blx-dm.def)
+datePartSuffixes = [
+    "day", "endday", "endhour", "endminute", "endmonth", "endsecond", "endtimezone",
+    "endyear", "endyeardivision", "hour", "minute", "month", "second", "timezone",
+    "year", "yeardivision"
+]
+
+
+def datePartFields(fieldNames):
+    """Return the date parts of every date field in fieldNames."""
+    return [
+        name[:-len("date")] + suffix
+        for name in fieldNames
+        if name.endswith("date")
+        for suffix in datePartSuffixes
+    ]
+
+
 # every field in the biblatex data model
 biblatexFields = set(typeIndependentFields)
 for _fieldListType, _fields in optionalEntryFields.items():
     if isinstance(_fields, list):
-        biblatexFields.update(supportedFields(_fieldListType))
+        _supported = supportedFields(_fieldListType)
+        biblatexFields.update(_supported)
+        biblatexFields.update(datePartFields(_supported))
 
 
 # An entry header such as "@article{" or "@book (" outside any other entry
@@ -757,6 +781,7 @@ def finalizeParsedEntries():
             mergedFields = resolveCrossrefFields(entry, entriesById)
             fieldListType = resolveFieldListType(entryType)
             supported = supportedFields(fieldListType) if fieldListType else []
+            allowed = set(supported + datePartFields(supported))
 
             ownRequiredFields = flattenFieldNames(entryRequiredFields or [])
             for fieldName in supported:
@@ -777,7 +802,7 @@ def finalizeParsedEntries():
                     if fieldName not in biblatexFields:
                         curProblems.append("unknown field '" + rawName + "'")
                         counterWrongFieldNames += 1
-                    elif fieldListType and fieldName not in supported:
+                    elif fieldListType and fieldName not in allowed:
                         curProblems.append(
                             "field '" + rawName + "' is not supported by type '" + entryType + "'"
                         )
