@@ -6,7 +6,7 @@ especially developed for requirements in Computer Science.
 """
 
 __author__ = "Pez Cuckow"
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __credits__ = ["Pez Cuckow", "BibTex Check 0.2.0 by Fabian Beck"]
 __license__ = "MIT"
 __email__ = "email<at>pezcuckow.com"
@@ -69,7 +69,11 @@ requiredEntryFields = {
 }
 
 # BibLaTeX has backwards compatibility with BibTeX for these fiends
-fieldAliases = {"school": "institution", "address": "location"}
+fieldAliases = {
+    "school": "institution",
+    "address": "location",
+    "journal": "journaltitle",
+}
 
 ####################################################################
 
@@ -131,6 +135,131 @@ def resolveAliasedRequiredFields(entryRequiredFields, requiredFieldsDict):
         entryRequiredFields = requiredFieldsDict.get(entryRequiredFields)
 
     return entryRequiredFields
+
+
+# An entry header such as "@article{" or "@book (" outside any other entry
+entryHeaderPattern = re.compile(r"@\s*([A-Za-z]\w*)\s*([{(])")
+fieldNamePattern = re.compile(r"[A-Za-z_-]+")
+commentPattern = re.compile(r"%[^\n\r]*")
+outsideMarkPattern = re.compile(r"[@%]")
+
+
+def skipGap(text, i):
+    """Return the index of the first character at or after i that is not whitespace or a % comment."""
+    while i < len(text):
+        if text[i].isspace():
+            i += 1
+        elif text[i] == "%":
+            i = commentPattern.match(text, i).end()
+        else:
+            break
+    return i
+
+
+def findEntryFields(text, start, closer, raw):
+    """Find the field names of the entry whose body starts at `start`.
+
+    Returns the (start, end) span of each field name, skipping anything inside
+    {} or "" values and % comments, the index just past the entry's closer, and
+    whether the entry is ambiguous. A raw body (@comment) is plain text that only
+    has to balance its braces.
+    """
+    fields = []
+    depth = 0
+    inQuote = False
+    ambiguous = False
+    inKey = True  # the entry key, which may hold a "%", runs to the first "," or line end
+    expectField = False  # a field name may follow each ","
+    i = start
+    while i < len(text):
+        char = text[i]
+        if not depth and not inQuote:
+            if expectField:
+                expectField = False
+                name = fieldNamePattern.match(text, skipGap(text, i))
+                if name:
+                    afterName = skipGap(text, name.end())
+                    if afterName < len(text) and text[afterName] == "=":
+                        fields.append(name.span())
+                        i = afterName + 1
+                        continue
+            if char == closer:
+                return fields, i + 1, ambiguous
+            if not raw and char == ",":
+                expectField = True
+                inKey = False
+            elif char in "\n\r":
+                inKey = False
+            elif not raw and not inKey and char == "%":
+                i = commentPattern.match(text, i).end()
+                continue
+        if char == "{":
+            depth += 1
+        elif char == "}" and depth:
+            depth -= 1
+        elif char == '"' and not depth and not raw:
+            inQuote = not inQuote
+            # A quoted value ending in an odd run of backslashes reads either as a
+            # string ending in "\" or as an unbraced \" accent, so it can't be trusted
+            backslashStart = i
+            while text[backslashStart - 1] == "\\":
+                backslashStart -= 1
+            if (i - backslashStart) % 2:
+                ambiguous = True
+        i += 1
+    return fields, len(text), ambiguous
+
+
+def fixBibFile(bibFile):
+    """Rewrite BibTeX field names to their BibLaTeX names in place."""
+    with open(bibFile, "r", encoding="utf8", newline="") as fh:
+        text = fh.read()
+
+    renames = []
+    position = 0
+    while True:
+        # Outside entries, look for the next "@", skipping % comment lines
+        mark = outsideMarkPattern.search(text, position)
+        if not mark:
+            break
+        if mark.group() == "%":
+            position = commentPattern.match(text, mark.start()).end()
+            continue
+        header = entryHeaderPattern.match(text, mark.start())
+        if not header:
+            position = mark.start() + 1
+            continue
+
+        entryType = header.group(1).lower()
+        closer = "}" if header.group(2) == "{" else ")"
+        fields, position, ambiguous = findEntryFields(
+            text, header.end(), closer, raw=entryType == "comment"
+        )
+        # From an ambiguous quoted value on, entries can't be told apart from value text
+        if ambiguous:
+            break
+        # @comment, @preamble and @string blocks hold no entry fields
+        if entryType in ("comment", "preamble", "string"):
+            continue
+        names = [text[fieldStart:fieldEnd].lower() for fieldStart, fieldEnd in fields]
+        presentNames = set(names)
+        for (fieldStart, fieldEnd), name in zip(fields, names):
+            target = fieldAliases.get(name)
+            # Leave the field alone if the entry already has the BibLaTeX name
+            if target and target not in presentNames:
+                renames.append((fieldStart, fieldEnd, target))
+
+    if renames:
+        parts = []
+        last = 0
+        for fieldStart, fieldEnd, target in renames:
+            parts += [text[last:fieldStart], target]
+            last = fieldEnd
+        parts.append(text[last:])
+        with open(bibFile, "w", encoding="utf8", newline="") as fh:
+            fh.write("".join(parts))
+
+    return len(renames)
 
 
 def generateEntryProblemsHTML(
@@ -478,7 +607,7 @@ def buildOptionParser():
     usage = (
         "%prog [-b|--bib=<input.bib>] [-a|--aux=<input.aux>]"
         + " [-o|--output=<output.html>] [-v|--view] [-N|--no-console]"
-        + " [--skip-journal-abbreviation-check] [-h|--help]"
+        + " [--skip-journal-abbreviation-check] [--fix] [-h|--help]"
     )
 
     parser = OptionParser(usage, prog="biblatex_check")
@@ -528,6 +657,13 @@ def buildOptionParser():
         help="Skip the journal title abbreviation check",
     )
 
+    parser.add_option(
+        "--fix",
+        action="store_true",
+        default=False,
+        help="Rename BibTeX field names to their BibLaTeX names in the bib file",
+    )
+
     return parser
 
 
@@ -569,6 +705,14 @@ def main(argv=None):
     resetState()
     parser = buildOptionParser()
     (options, _args) = parser.parse_args(argv)
+
+    if options.fix:
+        try:
+            fixedCount = fixBibFile(options.bibFile)
+        except IOError as error:
+            print("ERROR: Could not fix '" + options.bibFile + "': " + str(error))
+            return -1
+        print("INFO: Fixed {} fields in '{}'".format(fixedCount, options.bibFile))
 
     print("INFO: Reading references from '" + options.bibFile + "'")
     try:
