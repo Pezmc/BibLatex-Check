@@ -351,3 +351,14 @@ def test_comment_line_with_unmatched_brace_or_quote_is_ignored(tmp_path):
     res, _html = run_checker(bib, tmp_path)
     assert "PROBLEM" not in res.stderr
     assert res.returncode == 0, res.stderr
+
+
+# Value: an inline % comment after a field is not value text, but a % inside a value is
+def test_inline_comment_after_a_field_is_ignored(tmp_path):
+    bib = (
+        "@article{a,\n  author = {Doe, Jane},\n  year = {2020}, % see {draft,\n"
+        "  title = {50% Off},\n  journaltitle = {Computer},\n}\n"
+    )
+    res, _html = run_checker(bib, tmp_path)
+    assert "PROBLEM" not in res.stderr
+    assert res.returncode == 0, res.stderr

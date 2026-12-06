@@ -654,9 +654,11 @@ def resolveCrossrefFields(entry, entriesMap):
 def scanValueState(line, depth, inQuotes):
     """Track brace depth and whether a "..." value is open (quotes count only at depth 1,
     and an accent such as \\" is not a quote). Text after the brace that closes the
-    entry is a comment, so the scan stops there."""
+    entry is a comment, so the scan stops there, as it does at a % outside any value."""
     backslashes = 0
     for char in line:
+        if char == "%" and depth == 1 and not inQuotes:
+            break
         if char == "{":
             depth += 1
         elif char == "}":
