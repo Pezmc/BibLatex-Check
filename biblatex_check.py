@@ -1107,11 +1107,14 @@ def main(argv=None):
             fInAux = open(options.auxFile, "r", encoding="utf8")
             for auxLine in fInAux:
                 if auxLine.startswith("\\citation"):
-                    entryIds = auxLine.split("{")[1].rstrip("} \n").split(", ")
+                    entryIds = auxLine.split("{")[1].rstrip("} \n").split(",")
                     for citedId in entryIds:
-                        if citedId != "":
-                            usedIds.add(citedId)
+                        if citedId.strip() != "":
+                            usedIds.add(citedId.strip())
             fInAux.close()
+            # \nocite{*} cites every entry
+            if "*" in usedIds:
+                usedIds = set()
         except IOError:
             print(
                 "WARNING: Aux file '"

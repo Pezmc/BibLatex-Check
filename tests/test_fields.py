@@ -3,6 +3,8 @@ import re
 import subprocess
 import sys
 
+import pytest
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT_PATH = os.path.join(REPO_ROOT, "biblatex_check.py")
 
@@ -362,3 +364,14 @@ def test_inline_comment_after_a_field_is_ignored(tmp_path):
     res, _html = run_checker(bib, tmp_path)
     assert "PROBLEM" not in res.stderr
     assert res.returncode == 0, res.stderr
+
+
+# Value: protects=every key of a multi-key \citation is checked and \nocite{*} checks all entries; fails_when=the aux list is split on ", " only or "*" is taken as an entry id; why_new=aux tests cite one key per line; seam=none; no_claim=biblatex \abx@aux@cite lines
+@pytest.mark.parametrize("citation", ["a,b", "a, b", "*"])
+def test_aux_multi_key_and_nocite_all(citation, tmp_path):
+    bib = ARTICLE % "  owner = {jane},\n"
+    bib += bib.replace("{a,", "{b,")
+    aux_file = tmp_path / "test.aux"
+    aux_file.write_text("\\citation{%s}\n" % citation, encoding="utf-8")
+    res, _html = run_checker(bib, tmp_path, "-a", str(aux_file))
+    assert "WARNING: Found 2 problems." in res.stdout
