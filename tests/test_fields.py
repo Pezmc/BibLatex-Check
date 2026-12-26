@@ -43,6 +43,13 @@ def test_type_independent_and_custom_fields_are_allowed(tmp_path):
     assert res.returncode == 0, res.stderr
 
 
+def test_trailing_whitespace_is_not_a_missing_comma(tmp_path):
+    bib = (ARTICLE % "").replace("{a,", "{a, ").replace("{Title},", "{Title},\t ")
+    res, html = run_checker(bib, tmp_path)
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert "id='a'" in html
+
+
 def test_skip_field_check_silences_field_problems(tmp_path):
     res, _html = run_checker(
         ARTICLE % "  owner = {jane},\n  school = {Uni},\n", tmp_path, "--skip-field-check"
