@@ -375,6 +375,8 @@ entryHeaderPattern = re.compile(r"@\s*([A-Za-z]\w*)\s*([{(])")
 fieldNamePattern = re.compile(r"[A-Za-z_-]+")
 commentPattern = re.compile(r"%[^\n\r]*")
 outsideMarkPattern = re.compile(r"[@%]")
+# blocks that are not entries: they have no key and no fields
+blockPattern = re.compile(r"@\s*(string|comment|preamble)\b", re.IGNORECASE)
 
 
 def skipGap(text, i):
@@ -683,19 +685,22 @@ def handleNewEntryStarting(line):
     entryProblems = []
     entryTitle = u""
 
-    entryId = line.split("{")[1].rstrip(",\n")
+    block = blockPattern.match(line)
+    entryId = "" if block else line.split("{")[1].rstrip(",\n")
 
-    if line[-1] != ",":
+    if not block and line[-1] != ",":
         entryProblems.append("missing comma at '@" + entryId + "' definition")
         counterMissingCommas += 1
 
-    if entryId in entriesIds:
+    if block:
+        pass
+    elif entryId in entriesIds:
         entryProblems.append("non-unique id: '" + entryId + "'")
         counterNonUniqueId += 1
     else:
         entriesIds.append(entryId)
 
-    entryType = line.split("{")[0].strip("@ ")
+    entryType = block.group(1) if block else line.split("{")[0].strip("@ ")
     entryBraceDepth, entryInQuotes = scanValueState(line, 0, False)
     entryOpen = True
     entryHTML = line + "<br />"
@@ -858,7 +863,8 @@ def handleEntryLine(lineNumber, line):
         return
     entryBraceDepth, entryInQuotes = scanValueState(line, entryBraceDepth, entryInQuotes)
 
-    if "=" in line and not continuesValue:
+    isBlock = entryType.lower() in ("string", "comment", "preamble")
+    if "=" in line and not continuesValue and not isBlock:
         handleEntryField(lineNumber, line)
 
 

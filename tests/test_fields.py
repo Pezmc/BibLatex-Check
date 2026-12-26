@@ -210,6 +210,19 @@ def test_string_comment_and_preamble_blocks_are_not_field_checked(tmp_path):
     assert "not supported by type" not in res.stderr
 
 
+def test_string_comment_and_preamble_blocks_need_no_key_or_comma(tmp_path):
+    bib = (
+        '@string{jcp = "Journal of Chemical Physics"}\n'
+        '@String(PAMI = "IEEE TPAMI")\n'
+        '@preamble{"\\providecommand{\\noopsort}[1]{}"}\n'
+        + (ARTICLE % "")
+        + "@comment{jabref-meta: databaseType:bibtex;}\n"
+        + "@Comment{jabref-meta: databaseType:bibtex;}\n"
+    )
+    res, _html = run_checker(bib, tmp_path)
+    assert res.returncode == 0, res.stdout + res.stderr
+
+
 # Value: an accent written as \" in a quoted value must not hide the fields after it
 def test_escaped_quote_in_quoted_value_does_not_hide_later_fields(tmp_path):
     bib = '@article{a,\n  author = "M\\"uller, Jane",\n  title = {T},\n  journaltitle = {J},\n  year = {2020},\n}\n'
