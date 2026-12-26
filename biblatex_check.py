@@ -1123,7 +1123,7 @@ def main(argv=None):
 
     bibLineNumber = 0
     for (bibLineNumber, bibLine) in enumerate(fIn):
-        bibLine = bibLine.strip("\n")
+        bibLine = bibLine.rstrip()
 
         # Staring a new entry
         if bibLine.startswith("@"):
