@@ -55,6 +55,20 @@ def test_alias_and_target_together_are_reported_even_when_skipping_field_check(t
     assert "fields 'journal' and 'journaltitle' are aliases" in res.stderr
 
 
+def test_author_name_with_suffix_is_accepted(tmp_path):
+    bib = (ARTICLE % "").replace("{Doe, Jane}", "{King, Jr., Martin Luther and Doe, Jane}")
+    res, _html = run_checker(bib, tmp_path)
+    assert res.returncode == 0, res.stdout + res.stderr
+
+    bib = (ARTICLE % "").replace("{Doe, Jane}", "{Doe, Jr.,}")
+    res, _html = run_checker(bib, tmp_path)
+    assert "first name of an author in field 'author' empty" in res.stderr
+
+    bib = (ARTICLE % "").replace("{Doe, Jane}", "{Doe, Jr., Jane, Ann}")
+    res, _html = run_checker(bib, tmp_path)
+    assert "too many name components" in res.stderr
+
+
 def test_alias_target_type_supports_semi_alias_fields(tmp_path):
     bib = """@techreport{r,
   author = {Doe, Jane},
