@@ -910,7 +910,7 @@ def handleEntryField(lineNumber, line):
     ###############################################################
 
     # check if type 'proceedings' might be 'inproceedings'
-    elif entryType == "proceedings" and fieldName == "pages":
+    elif entryType.lower() == "proceedings" and fieldName == "pages":
         entryProblems.append(
             "wrong type: maybe should be 'inproceedings' because entry has page numbers"
         )
@@ -919,7 +919,7 @@ def handleEntryField(lineNumber, line):
     # check if abbreviations are used in journal titles
     elif (
         not options.skip_journal_abbreviation_check
-        and entryType == "article"
+        and entryType.lower() == "article"
         and fieldName in ("journal", "journaltitle")
     ):
         if "." in line:
