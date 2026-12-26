@@ -885,16 +885,16 @@ def handleEntryField(lineNumber, line):
                 entryProblems.append(
                     "too little name components for an author in field 'author'"
                 )
-            elif len(comp) > 2:
+            elif len(comp) > 3:
                 entryProblems.append(
                     "too many name components for an author in field 'author'"
                 )
-            elif len(comp) == 2:
+            elif len(comp) >= 2:  # "Last, First" or "Last, Jr, First"
                 if comp[0].strip() == "":
                     entryProblems.append(
                         "last name of an author in field 'author' empty"
                     )
-                if comp[1].strip() == "":
+                if comp[-1].strip() == "":
                     entryProblems.append(
                         "first name of an author in field 'author' empty"
                     )
