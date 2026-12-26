@@ -37,6 +37,14 @@ def test_unknown_field_is_reported(tmp_path):
     assert "unknown field 'owner'" in res.stderr
 
 
+def test_entry_type_checks_ignore_case(tmp_path):
+    bib = (ARTICLE % "").replace("@article", "@Article").replace("{Computer}", "{J. Comput.}")
+    bib += "@PROCEEDINGS{p,\n  title = {T},\n  year = {2020},\n  pages = {1--2},\n}\n"
+    res, _html = run_checker(bib, tmp_path)
+    assert "abbreviated journal title" in res.stderr
+    assert "maybe should be 'inproceedings'" in res.stderr
+
+
 def test_type_independent_and_custom_fields_are_allowed(tmp_path):
     fields = "  abstract = {A},\n  keywords = {k},\n  usera = {u},\n  shorthand = {S},\n"
     res, _html = run_checker(ARTICLE % fields, tmp_path)
